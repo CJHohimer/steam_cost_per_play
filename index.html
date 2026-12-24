@@ -131,11 +131,15 @@
     .modal-backdrop.open { display: flex; }
     .modal {
       background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      max-width: 520px; width: 100%; padding: 18px; max-height: 92vh; overflow-y: auto;
+      max-width: 540px; width: 100%; padding: 18px; max-height: 92vh; overflow-y: auto;
     }
     .form-group { margin-bottom: 12px; }
     .form-group label { display: block; font-size: 0.82rem; color: var(--blue); margin-bottom: 4px; font-weight: 600; }
     .hint { font-size: 0.75rem; color: var(--muted); margin-top: 3px; }
+    .err-box {
+      display: none; background: rgba(239, 68, 68, 0.14); border: 1px solid var(--red);
+      color: #fca5a5; padding: 10px 12px; border-radius: 6px; font-size: 0.82rem; margin-bottom: 10px;
+    }
   </style>
   <!--__EMBEDDED_DATA_SLOT__-->
 </head>
@@ -181,11 +185,11 @@
       </div>
       <div class="two-col">
         <div class="card">
-          <strong class="text-green">Top 5 Best Value (&ge;5h played)</strong>
+          <strong class="text-green">Top 5 Best Value (&ge;5h, Single Games)</strong>
           <div id="best-value-list" style="margin-top:8px;"></div>
         </div>
         <div class="card">
-          <strong class="text-red">Top 5 Highest $/hr</strong>
+          <strong class="text-red">Top 5 Highest $/hr (Single Games)</strong>
           <div id="worst-value-list" style="margin-top:8px;"></div>
         </div>
       </div>
@@ -228,25 +232,29 @@
     </section>
   </main>
 
-  <!-- Upload & Personalize Modal -->
   <div class="modal-backdrop" id="upload-modal">
     <div class="modal">
-      <h2 style="font-size:1.1rem;color:var(--blue);margin-bottom:12px;">Upload Steam Data &amp; Personalize</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h2 style="font-size:1.1rem;color:var(--blue);">Upload Steam Data &amp; Personalize</h2>
+        <span class="badge">v2.6</span>
+      </div>
       <form id="upload-form">
         <div class="form-group">
           <label>Display Name / Steam Handle</label>
-          <input type="text" id="inp-name" placeholder="e.g., Alex" value="Steam Player" required />
+          <input type="text" id="inp-name" placeholder="e.g., Cameron" value="Steam Player" required />
         </div>
         <div class="form-group">
           <label>1. Playtime &amp; Library CSV (lorenzostanco.com/lab/steam/)</label>
-          <input type="file" id="inp-playtime" accept=".csv,.txt" required />
+          <input type="file" id="inp-playtime" accept=".csv,.txt" />
+          <div class="hint">Or paste your Playtime CSV text directly below:</div>
+          <textarea id="inp-playtime-text" rows="2" placeholder="Optional: paste Playtime CSV here..." style="margin-top:6px;"></textarea>
         </div>
         <div class="form-group">
-          <label>2. Purchase History (CSV or Copy-Pasted TXT)</label>
-          <input type="file" id="inp-purchase" accept=".csv,.txt" />
-          <div class="hint">Or paste your Steam Account History table directly below:</div>
-          <textarea id="inp-purchase-text" rows="3" placeholder="Optional: paste rows from store.steampowered.com/account/history/..." style="margin-top:6px;"></textarea>
-          <div class="hint">Wallet top-ups and refunds are automatically excluded.</div>
+          <label>2. Purchase History (CSV, TXT, or Copy-Paste)</label>
+          <input type="file" id="inp-purchase" accept=".csv,.txt,.html" />
+          <div class="hint">Or paste your Steam Account History page directly below:</div>
+          <textarea id="inp-purchase-text" rows="3" placeholder="Paste from store.steampowered.com/account/history/..." style="margin-top:6px;"></textarea>
+          <div class="hint">Wallet top-ups &amp; refunds are excluded automatically. Drafts auto-save locally.</div>
         </div>
         <div class="form-group" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <div>
@@ -258,11 +266,11 @@
             <input type="number" step="0.01" id="inp-verify" placeholder="e.g., 1240.50" />
           </div>
         </div>
-        <div id="upload-error" class="text-red" style="font-size:0.82rem;margin-bottom:8px;"></div>
+        <div id="upload-error" class="err-box"></div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px;">
           <button type="button" id="load-demo-btn">Load Demo</button>
           <button type="button" id="close-upload-btn">Cancel</button>
-          <button type="submit" class="btn-primary">Build Dashboard</button>
+          <button type="button" id="build-btn" class="btn-primary">Build Dashboard</button>
         </div>
       </form>
     </div>
@@ -272,14 +280,59 @@
     const HARDWARE_KW = ["steam deck", "valve index", "steam controller", "steam link", "docking station", "carrying case"];
     const WALLET_KW = ["wallet credit", "add funds", "steam wallet", "gift card", "redeem"];
     const REFUND_KW = ["refund", "reversed", "chargeback"];
+    const DLC_KW = ["dlc", "soundtrack", "ost", "wallpaper", "expansion pass", "upgrade pack", "in-game purchase", "pack", "season pass"];
+    const NON_GENRE_FLAGS = new Set([
+      "single-player", "multi-player", "co-op", "online co-op", "steam achievements",
+      "steam cloud", "full controller support", "partial controller support", "steam trading cards",
+      "steam workshop", "family sharing", "remote play together", "captions available", "hdr available"
+    ]);
+
+    function decodeEntities(str) {
+      return String(str || "")
+        .replace(/&amp;/gi, "&")
+        .replace(/&trade;/gi, "")
+        .replace(/&reg;/gi, "")
+        .replace(/&copy;/gi, "")
+        .replace(/View Shipment Details/gi, "")
+        .trim();
+    }
 
     function normalizeTitle(str) {
-      return String(str || "")
+      return decodeEntities(str)
         .toLowerCase()
-        .replace(/[™®©:–—\-]/g, " ")
+        .replace(/[™®©:–—\-']/g, " ")
         .replace(/[^a-z0-9\s]/g, "")
         .replace(/\s+/g, " ")
         .trim();
+    }
+
+    function canonicalTitle(str) {
+      let s = normalizeTitle(str);
+      const suffixes = [
+        "game of the year edition", "game of the year", "goty edition", "goty",
+        "definitive edition", "deluxe edition", "ultimate edition", "complete edition",
+        "complete pack", "enhanced plus edition", "enhanced edition", "anniversary edition",
+        "premium edition", "infernal edition", "champions edition", "obsidian edition",
+        "standard edition", "special edition", "legendary edition", "legendary",
+        "directors cut", "remastered", "3d remake", "remake", "reborn", "launch",
+        "row", "bethesda", "2007", "2010", "2014", "20 year celebration"
+      ];
+      for (const suf of suffixes) {
+        s = s.replace(new RegExp(`\\b${suf}\\b`, "g"), " ");
+      }
+      return s.replace(/\s+/g, " ").trim();
+    }
+
+    function inferGenresFromTitle(title) {
+      const t = title.toLowerCase();
+      const g = [];
+      if (/(rpg|elder scrolls|oblivion|skyrim|morrowind|fallout|baldurs|divinity|pathfinder|pillars|wasteland|dragon age|witcher|dark souls|elden ring|diablo|grim dawn|torchlight|final fantasy|tactics|kingdoms of amalur|fable|outward|solasta|greedfall|bard|icewind|expeditions|kotor|knights of the old republic|mass effect|outer worlds|cyberpunk|disco elysium)/i.test(t)) g.push("RPG");
+      if (/(tactics|strategy|pathfinder|solasta|divinity|wasteland|expeditions|fell seal|triangle|mini motorways|mini metro|poly bridge|slay the spire)/i.test(t)) g.push("Strategy");
+      if (/(hades|brotato|dead cells|rogue legacy|slay the spire|kill knight|barotrauma)/i.test(t)) g.push("Roguelike");
+      if (/(dark souls|elden ring|sekiro|lords of the fallen|hades|spider man|batman|wolfenstein|halo|borderlands|helldivers|just cause|crysis|ace combat|castlevania|ascent|star wars|deep rock|left 4 dead|half life|counter strike|marathon|tomb raider|tmnt|ninja turtles)/i.test(t)) g.push("Action");
+      if (/(stardew|zomboid|valheim|long dark|don't starve|no man's sky|wolfquest|besiege|barotrauma)/i.test(t)) g.push("Survival / Sim");
+      if (/(hollow knight|celeste|outer wilds|portal|jackbox|rocket league|fifa|need for speed|orcs must die)/i.test(t)) g.push("Indie / Arcade");
+      return g.length ? g : ["Action / Adventure"];
     }
 
     function parsePrice(raw) {
@@ -298,29 +351,29 @@
       if (!s || s === "none" || s === "n/a" || s === "-") return 0;
       const num = parseFloat(s.replace(/[^0-9.]/g, ""));
       if (isNaN(num)) return 0;
-      if (s.includes("min") && !s.includes("hr") && !s.includes("h")) {
-        return Math.round((num / 60) * 100) / 100;
-      }
+      if (s.includes("min") && !s.includes("hr") && !s.includes("h")) return Math.round((num / 60) * 100) / 100;
       return Math.round(num * 100) / 100;
     }
 
     function parseDate(raw) {
       const s = String(raw || "").trim();
-      const isoMatch = s.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
-      if (isoMatch) {
-        return `${isoMatch[1]}-${isoMatch[2].padStart(2, "0")}-${isoMatch[3].padStart(2, "0")}`;
-      }
-      const parsed = new Date(s);
-      if (!isNaN(parsed.getTime()) && parsed.getFullYear() >= 2003 && parsed.getFullYear() <= 2035) {
-        const y = parsed.getFullYear();
-        const m = String(parsed.getMonth() + 1).padStart(2, "0");
-        const d = String(parsed.getDate()).padStart(2, "0");
-        return `${y}-${m}-${d}`;
+      const iso = s.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+      if (iso) return `${iso[1]}-${iso[2].padStart(2, "0")}-${iso[3].padStart(2, "0")}`;
+      const d = new Date(s);
+      if (!isNaN(d.getTime()) && d.getFullYear() >= 2003 && d.getFullYear() <= 2035) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       }
       return "2020-01-01";
     }
 
+    function detectDelimiter(text) {
+      const firstLine = (text.split(/\r?\n/).find((l) => l.trim()) || "");
+      const counts = { ",": (firstLine.match(/,/g) || []).length, ";": (firstLine.match(/;/g) || []).length, "\t": (firstLine.match(/\t/g) || []).length };
+      return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][1] > 0 ? Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0] : ",";
+    }
+
     function parseCSV(text) {
+      const delim = detectDelimiter(text);
       const rows = [];
       let row = [], cell = "", inQuotes = false;
       const clean = text.replace(/^\uFEFF/, "");
@@ -332,7 +385,7 @@
           else { cell += ch; }
         } else {
           if (ch === '"') { inQuotes = true; }
-          else if (ch === ",") { row.push(cell); cell = ""; }
+          else if (ch === delim) { row.push(cell); cell = ""; }
           else if (ch === "\n" || ch === "\r") {
             if (ch === "\r" && next === "\n") i++;
             row.push(cell);
@@ -354,11 +407,14 @@
       });
     }
 
-    function pickField(row, candidates) {
+    function pickField(row, candidates, exclude = []) {
       const keys = Object.keys(row);
       for (const c of candidates) {
-        const found = keys.find((k) => k.toLowerCase().includes(c));
-        if (found && row[found] !== undefined) return row[found];
+        const found = keys.find((k) => {
+          const kl = k.toLowerCase();
+          return kl.includes(c) && !exclude.some((ex) => kl.includes(ex));
+        });
+        if (found && row[found] !== undefined && row[found] !== "") return row[found];
       }
       return "";
     }
@@ -384,20 +440,29 @@
     function parsePlaytimeCSV(text) {
       const rows = parseCSV(text);
       return rows.map((row) => {
-        const title = pickField(row, ["game", "name", "title"]).trim();
+        const title = decodeEntities(pickField(row, ["game", "name", "title"]));
         if (!title) return null;
-        const hours = parseHours(pickField(row, ["playtime", "hours", "time"]));
+        const hours = parseHours(pickField(row, ["playtime", "hours", "forever", "time"], ["2week", "recent", "last"]));
         const achPct = parsePrice(pickField(row, ["achievement", "ach", "completion"]));
-        const genresRaw = pickField(row, ["genre", "tag", "category"]);
-        const genres = genresRaw
-          ? genresRaw.split(/[,;|\/]/).map((g) => g.trim()).filter(Boolean)
-          : ["Uncategorized"];
+
+        const rawGenreParts = [];
+        for (const [k, v] of Object.entries(row)) {
+          if (/(genre|tag|categor)/i.test(k) && v) {
+            v.split(/[,;|\/]/).forEach((tok) => {
+              const clean = tok.trim();
+              if (clean && !NON_GENRE_FLAGS.has(clean.toLowerCase())) rawGenreParts.push(clean);
+            });
+          }
+        }
+        const genres = [...new Set(rawGenreParts)].slice(0, 3);
+
         return {
           title,
           norm: normalizeTitle(title),
+          canon: canonicalTitle(title),
           hours,
           achievement_pct: achPct,
-          genres,
+          genres: genres.length ? genres : inferGenresFromTitle(title),
           offline_flag: achPct >= 25 && hours < 2
         };
       }).filter(Boolean);
@@ -405,32 +470,90 @@
 
     function parsePurchases(text, isCsv) {
       const rawRows = [];
-      if (isCsv) {
+      const cleanText = text.replace(/<[^>]+>/g, "\n");
+      const dateLineRe = /^([A-Z][a-z]{2,8}\s+\d{1,2},\s+\d{4}|\d{4}-\d{2}-\d{2})\b/;
+
+      if (isCsv && !dateLineRe.test(text.trim())) {
         const rows = parseCSV(text);
         for (const row of rows) {
-          const title = pickField(row, ["item", "title", "game", "description", "product"]).trim();
+          const title = decodeEntities(pickField(row, ["item", "title", "game", "description", "product"]));
           if (!title) continue;
           rawRows.push({
             date: parseDate(pickField(row, ["date", "time", "purchased"])),
             title,
-            type: pickField(row, ["type", "transaction", "method"]).trim() || "Purchase",
-            price: parsePrice(pickField(row, ["total", "price", "amount", "cost"]))
+            type: pickField(row, ["type", "transaction", "method"]) || "Purchase",
+            price: Math.abs(parsePrice(pickField(row, ["total", "price", "amount", "cost"], ["balance", "wallet", "tax"]))),
+            is_refund: REFUND_KW.some((k) => `${title} ${row.Type || ""}`.toLowerCase().includes(k))
           });
         }
       } else {
-        const dateRe = /([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{4}-\d{2}-\d{2})/;
-        const priceRe = /(-?\$?\d+\.\d{2})/g;
-        for (const rawLine of text.split(/\r?\n/)) {
+        // Unified Steam Account History multi-line date-block parser
+        const lines = cleanText.split(/\r?\n/);
+        const blocks = [];
+        let cur = null;
+        for (const rawLine of lines) {
           const line = rawLine.trim();
           if (!line) continue;
-          const dm = line.match(dateRe);
-          const pm = line.match(priceRe);
-          if (dm && pm && pm.length) {
-            const dateStr = parseDate(dm[1]);
-            const price = parsePrice(pm[pm.length - 1]);
-            const cleanedTitle = line.replace(dateRe, "").replace(priceRe, "").replace(/^[\s\t|\-]+|[\s\t|\-]+$/g, "");
-            const txType = REFUND_KW.some((k) => line.toLowerCase().includes(k)) ? "Refund" : "Purchase";
-            if (cleanedTitle) rawRows.push({ date: dateStr, title: cleanedTitle, type: txType, price });
+          const m = line.match(dateLineRe);
+          if (m) {
+            if (cur) blocks.push(cur);
+            cur = { dateStr: m[1], lines: [line.slice(m[0].length).trim()].filter(Boolean) };
+          } else if (cur) {
+            if (/^©\s*20\d\d\s*Valve/i.test(line) || line === "STEAM") {
+              blocks.push(cur);
+              cur = null;
+              break;
+            }
+            cur.lines.push(line);
+          }
+        }
+        if (cur) blocks.push(cur);
+
+        for (const b of blocks) {
+          const joined = b.lines.join(" ");
+          const isRefund = b.lines.some((l) => /^Refund$/i.test(l)) || /refund/i.test(joined);
+          const isWallet = WALLET_KW.some((k) => joined.toLowerCase().includes(k)) && !b.lines.some((l) => /In-Game Purchase/i.test(l));
+
+          // Collect titles before the Type line ("Purchase", "Gift Purchase", "In-Game Purchase", "Refund")
+          const titles = [];
+          let txType = isRefund ? "Refund" : "Purchase";
+          let typeIdx = -1;
+          for (let i = 0; i < b.lines.length; i++) {
+            const l = b.lines[i];
+            if (/^(Purchase|Gift Purchase|In-Game Purchase|Refund|Market Transaction)$/i.test(l)) {
+              txType = l;
+              typeIdx = i;
+              break;
+            }
+            const cleanL = decodeEntities(l.replace(/\$\d+\.\d{2}.*/g, "").trim());
+            if (cleanL && !/^(Visa|MasterCard|PayPal|Retail|Wallet|-\d+%|\$)/i.test(cleanL)) {
+              titles.push(cleanL);
+            }
+          }
+
+          // Extract Total: find the line after typeIdx that contains the final Total (ignoring Wallet Change/Balance)
+          let price = 0;
+          const afterType = typeIdx >= 0 ? b.lines.slice(typeIdx + 1) : b.lines;
+          for (const l of afterType) {
+            if (/^(Visa|MasterCard|PayPal|Retail|\$\d+\.\d{2}\s+(Wallet|Visa)|-\d+%)/i.test(l)) continue;
+            // Remove trailing wallet change/balance like "-$20.00 $0.00" or "+$20.00 $20.00"
+            const stripped = l.replace(/[+-]\$\d+\.\d{2}.*$/, "").trim();
+            const prices = stripped.match(/\$\d+\.\d{2}/g);
+            if (prices && prices.length) {
+              price = parsePrice(prices[prices.length - 1]);
+            }
+          }
+
+          const title = titles.length ? titles.join(" + ") : decodeEntities(b.lines[0] || "");
+          if (title) {
+            rawRows.push({
+              date: parseDate(b.dateStr),
+              title,
+              type: isWallet ? "Wallet Credit" : txType,
+              price,
+              is_refund: isRefund,
+              multi_item: titles.length > 1
+            });
           }
         }
       }
@@ -438,8 +561,7 @@
       const excluded = { wallet_topups: 0, refunds: 0 };
       const refundedTitles = new Set();
       for (const r of rawRows) {
-        const blob = `${r.title} ${r.type}`.toLowerCase();
-        if (REFUND_KW.some((k) => blob.includes(k)) || r.price < 0) {
+        if (r.is_refund || REFUND_KW.some((k) => `${r.title} ${r.type}`.toLowerCase().includes(k))) {
           refundedTitles.add(normalizeTitle(r.title));
         }
       }
@@ -448,11 +570,11 @@
       for (const r of rawRows) {
         const blob = `${r.title} ${r.type}`.toLowerCase();
         if (WALLET_KW.some((k) => blob.includes(k))) { excluded.wallet_topups++; continue; }
-        if (REFUND_KW.some((k) => blob.includes(k)) || r.price <= 0) { excluded.refunds++; continue; }
+        if (r.is_refund || REFUND_KW.some((k) => blob.includes(k)) || r.price <= 0) { excluded.refunds++; continue; }
         if (refundedTitles.has(normalizeTitle(r.title))) { excluded.refunds++; continue; }
 
         const isHardware = HARDWARE_KW.some((k) => blob.includes(k));
-        const isBundle = /(bundle|pack|collection|\s\+\s|,\s)/i.test(r.title);
+        const isBundle = Boolean(r.multi_item) || /(bundle|pack|collection|anthology|\s\+\s)/i.test(r.title);
         cleaned.push({
           date: r.date,
           year: parseInt(r.date.slice(0, 4), 10) || 2020,
@@ -470,22 +592,23 @@
     function matchPurchaseToLibrary(purchase, library) {
       if (purchase.is_hardware) return { hours: 0, matched_titles: [], offline_flag: false, genres: ["Hardware"] };
       const pNorm = normalizeTitle(purchase.title);
+      const pCanon = canonicalTitle(purchase.title);
       const matched = [];
 
       if (purchase.is_bundle) {
-        const parts = purchase.title.split(/[+,\/&]/).map(normalizeTitle).filter((p) => p.length > 2);
+        const parts = purchase.title.split(/\s+\+\s+/).map(canonicalTitle).filter((p) => p.length > 2);
         for (const g of library) {
-          if (!g.norm) continue;
-          if (pNorm.includes(g.norm) || parts.some((part) => similarity(part, g.norm) >= 0.8)) {
+          if (!g.canon) continue;
+          if (parts.some((part) => part === g.canon || similarity(part, g.canon) >= 0.82)) {
             matched.push(g);
           }
         }
       } else {
         let best = null, bestScore = 0;
         for (const g of library) {
-          if (!g.norm) continue;
-          if (g.norm === pNorm) { best = g; bestScore = 1; break; }
-          const score = similarity(pNorm, g.norm);
+          if (!g.canon) continue;
+          if (g.norm === pNorm || g.canon === pCanon) { best = g; bestScore = 1; break; }
+          const score = Math.max(similarity(pNorm, g.norm), similarity(pCanon, g.canon));
           if (score > bestScore) { bestScore = score; best = g; }
         }
         if (best && bestScore >= 0.78) matched.push(best);
@@ -497,7 +620,7 @@
         hours,
         matched_titles: matched.map((g) => g.title),
         offline_flag: matched.some((g) => g.offline_flag),
-        genres: genres.length ? genres : ["Uncategorized"]
+        genres: genres.length ? genres : inferGenresFromTitle(purchase.title)
       };
     }
 
@@ -521,6 +644,9 @@
       const library = parsePlaytimeCSV(playtimeText);
       const { purchases, excluded } = parsePurchases(purchaseText, isPurchaseCsv);
 
+      if (!library.length) throw new Error("0 games found in your Playtime CSV. Check that it has Game/Name and Playtime/Hours columns.");
+      if (!purchases.length) throw new Error("0 purchases found in your Purchase History. Make sure you copied the full table from Steam.");
+
       const ledger = purchases.map((p, idx) => {
         const m = matchPurchaseToLibrary(p, library);
         return {
@@ -535,14 +661,26 @@
       });
 
       const genreHours = {};
+      const playedCanonSet = new Set();
       for (const g of library) {
-        for (const genre of g.genres) {
-          if (genre !== "Uncategorized") genreHours[genre] = (genreHours[genre] || 0) + g.hours;
-        }
+        if (g.hours >= 5) playedCanonSet.add(g.canon);
+        for (const genre of g.genres) genreHours[genre] = (genreHours[genre] || 0) + g.hours;
       }
       const maxGenreHrs = Math.max(1, ...Object.values(genreHours));
 
-      const candidates = ledger.filter((i) => !i.is_hardware && i.hours < 5);
+      // Filter Backlog: single games only, <5h, no DLC/in-game packs, deduplicated & not played under another edition
+      const seenBacklog = new Set();
+      const candidates = [];
+      for (const item of ledger) {
+        if (item.is_hardware || item.is_bundle || item.hours >= 5) continue;
+        if (DLC_KW.some((k) => `${item.title} ${item.type}`.toLowerCase().includes(k))) continue;
+        const canon = canonicalTitle(item.title);
+        if (!canon || seenBacklog.has(canon)) continue;
+        if ([...playedCanonSet].some((pc) => pc === canon || (pc.length > 5 && canon.length > 5 && (pc.includes(canon) || canon.includes(pc))))) continue;
+        seenBacklog.add(canon);
+        candidates.push(item);
+      }
+
       const maxPrice = Math.max(1, ...candidates.map((c) => c.price));
       const backlog = candidates.map((c) => {
         const scores = c.genres.map((g) => (genreHours[g] || 0) / maxGenreHrs);
@@ -614,17 +752,7 @@ Divinity: Original Sin 2,0.0,0%,RPG;Strategy`;
 2025-03-14,Divinity: Original Sin 2,Purchase,$17.99
 2025-03-15,Refunded Indie Test,Refund,-$14.99`;
 
-    const state = {
-      data: null,
-      eraId: "all",
-      includeHardware: false,
-      selectedGenre: "All",
-      simIds: new Set(),
-      sortKey: "date",
-      sortAsc: false,
-      search: ""
-    };
-
+    const state = { data: null, eraId: "all", includeHardware: false, selectedGenre: "All", simIds: new Set(), sortKey: "date", sortAsc: false, search: "" };
     const $ = (sel) => document.querySelector(sel);
     const fmtMoney = (v) => `${state.data?.meta?.currency || "$"}${Number(v || 0).toFixed(2)}`;
     const fmtHrs = (v) => `${Number(v || 0).toFixed(1)}h`;
@@ -643,27 +771,16 @@ Divinity: Original Sin 2,0.0,0%,RPG;Strategy`;
       if (!state.data) return;
       const meta = state.data.meta;
       $("#app-title").textContent = `${meta.display_name} — Steam Cost-Per-Play`;
-      const ex = meta.excluded;
-      let sub = `Excluded ${ex.wallet_topups} wallet top-ups & ${ex.refunds} refunds`;
+      let sub = `Excluded ${meta.excluded.wallet_topups} wallet top-ups & ${meta.excluded.refunds} refunds`;
       if (meta.reconciliation) sub += ` • Verify diff: ${fmtMoney(meta.reconciliation.diff)}`;
       $("#app-subtitle").textContent = sub;
       $("#hw-toggle-wrap").style.display = meta.has_hardware ? "inline-flex" : "none";
-
-      renderEras();
-      renderKPIs();
-      renderTimeline();
-      renderYearly();
-      renderBacklog();
-      renderLedger();
+      renderEras(); renderKPIs(); renderTimeline(); renderYearly(); renderBacklog(); renderLedger();
     }
 
     function renderEras() {
-      $("#era-pills").innerHTML = state.data.eras.map((e) => `
-        <button class="pill ${e.id === state.eraId ? "active" : ""}" data-era="${e.id}">${e.label}</button>
-      `).join("");
-      document.querySelectorAll("[data-era]").forEach((btn) => {
-        btn.onclick = () => { state.eraId = btn.dataset.era; renderAll(); };
-      });
+      $("#era-pills").innerHTML = state.data.eras.map((e) => `<button class="pill ${e.id === state.eraId ? "active" : ""}" data-era="${e.id}">${e.label}</button>`).join("");
+      document.querySelectorAll("[data-era]").forEach((btn) => { btn.onclick = () => { state.eraId = btn.dataset.era; renderAll(); }; });
     }
 
     function renderKPIs() {
@@ -671,42 +788,20 @@ Divinity: Original Sin 2,0.0,0%,RPG;Strategy`;
       const totalSpend = items.reduce((s, i) => s + i.price, 0);
       const totalHours = items.reduce((s, i) => s + i.hours, 0);
       const blended = totalHours > 0 ? totalSpend / totalHours : 0;
-      const best = items.filter((i) => !i.is_hardware && i.hours >= 5 && i.cost_per_hr !== null)
-        .sort((a, b) => a.cost_per_hr - b.cost_per_hr)[0];
+      const best = items.filter((i) => !i.is_hardware && !i.is_bundle && i.hours >= 5 && i.cost_per_hr !== null).sort((a, b) => a.cost_per_hr - b.cost_per_hr)[0];
 
       $("#kpi-strip").innerHTML = `
-        <div class="card">
-          <div class="kpi-label">Total Spend</div>
-          <div class="kpi-value mono">${fmtMoney(totalSpend)}</div>
-          <div class="kpi-sub">${items.length} purchases</div>
-        </div>
-        <div class="card">
-          <div class="kpi-label">Matched Playtime</div>
-          <div class="kpi-value mono text-blue">${fmtHrs(totalHours)}</div>
-          <div class="kpi-sub">${state.includeHardware ? "Includes hardware" : "Software only"}</div>
-        </div>
-        <div class="card">
-          <div class="kpi-label">Blended $/hr</div>
-          <div class="kpi-value mono ${blended <= 0.5 ? "text-green" : blended <= 1 ? "text-amber" : "text-red"}">${fmtMoney(blended)}/hr</div>
-          <div class="kpi-sub">Target benchmark: &le; $0.50/hr</div>
-        </div>
-        <div class="card">
-          <div class="kpi-label">Best Value (&ge;5h)</div>
-          <div class="kpi-value mono text-green" style="font-size:1.1rem;">${best ? best.title : "—"}</div>
-          <div class="kpi-sub">${best ? `${fmtMoney(best.cost_per_hr)}/hr (${fmtHrs(best.hours)})` : "No games >= 5h"}</div>
-        </div>
+        <div class="card"><div class="kpi-label">Total Spend</div><div class="kpi-value mono">${fmtMoney(totalSpend)}</div><div class="kpi-sub">${items.length} purchases</div></div>
+        <div class="card"><div class="kpi-label">Matched Playtime</div><div class="kpi-value mono text-blue">${fmtHrs(totalHours)}</div><div class="kpi-sub">${state.includeHardware ? "Includes hardware" : "Software only"}</div></div>
+        <div class="card"><div class="kpi-label">Blended $/hr</div><div class="kpi-value mono ${blended <= 0.5 ? "text-green" : blended <= 1 ? "text-amber" : "text-red"}">${fmtMoney(blended)}/hr</div><div class="kpi-sub">Target benchmark: &le; $0.50/hr</div></div>
+        <div class="card"><div class="kpi-label">Best Value (&ge;5h)</div><div class="kpi-value mono text-green" style="font-size:1.1rem;">${best ? best.title : "—"}</div><div class="kpi-sub">${best ? `${fmtMoney(best.cost_per_hr)}/hr (${fmtHrs(best.hours)})` : "No single games >= 5h"}</div></div>
       `;
     }
 
     function renderTimeline() {
       const items = getFilteredLedger();
       let cumSpend = 0, cumHours = 0;
-      const points = items.map((i) => {
-        cumSpend += i.price;
-        cumHours += i.hours;
-        return { ...i, cumSpend, cumHours, cumCph: cumHours > 0 ? cumSpend / cumHours : null };
-      }).filter((p) => p.cumCph !== null);
-
+      const points = items.map((i) => { cumSpend += i.price; cumHours += i.hours; return { ...i, cumSpend, cumHours, cumCph: cumHours > 0 ? cumSpend / cumHours : null }; }).filter((p) => p.cumCph !== null);
       const W = 720, H = 250, P = 42;
       const maxY = Math.max(1.25, ...points.map((p) => p.cumCph)) * 1.1;
       const xOf = (idx) => P + (idx / Math.max(1, points.length - 1)) * (W - P * 2);
@@ -720,245 +815,141 @@ Divinity: Original Sin 2,0.0,0%,RPG;Strategy`;
           <line x1="${P}" y1="${yOf(1.0)}" x2="${W - P}" y2="${yOf(1.0)}" stroke="#f59e0b" stroke-dasharray="5 5" opacity="0.7" />
           <text x="${W - P + 4}" y="${yOf(1.0) + 4}" fill="#f59e0b" font-size="10">$1.00</text>
           <polyline fill="none" stroke="#66c0f4" stroke-width="2.5" points="${poly}" />
-          ${points.map((p, idx) => `
-            <circle cx="${xOf(idx).toFixed(1)}" cy="${yOf(p.cumCph).toFixed(1)}" r="5"
-              fill="#66c0f4" stroke="#12161f" stroke-width="1.5" style="cursor:pointer;" data-pt="${idx}" />
-          `).join("")}
-        </svg>
-      ` : `<p style="color:var(--muted);padding:16px 0;">Not enough matched playtime to plot timeline.</p>`;
+          ${points.map((p, idx) => `<circle cx="${xOf(idx).toFixed(1)}" cy="${yOf(p.cumCph).toFixed(1)}" r="5" fill="#66c0f4" stroke="#12161f" stroke-width="1.5" style="cursor:pointer;" data-pt="${idx}" />`).join("")}
+        </svg>` : `<p style="color:var(--muted);padding:16px 0;">Not enough matched playtime to plot timeline.</p>`;
 
       document.querySelectorAll("[data-pt]").forEach((dot) => {
         const show = () => {
           const p = points[Number(dot.dataset.pt)];
-          $("#timeline-inspector").innerHTML = `
-            <strong>${p.date} — ${p.title}</strong> (${fmtMoney(p.price)}) &rarr;
-            Cumulative: <span class="mono text-blue">${fmtMoney(p.cumSpend)}</span> /
-            <span class="mono">${fmtHrs(p.cumHours)}</span> =
-            <strong class="mono text-green">${fmtMoney(p.cumCph)}/hr</strong>
-          `;
+          $("#timeline-inspector").innerHTML = `<strong>${p.date} — ${p.title}</strong> (${fmtMoney(p.price)}) &rarr; Cumulative: <span class="mono text-blue">${fmtMoney(p.cumSpend)}</span> / <span class="mono">${fmtHrs(p.cumHours)}</span> = <strong class="mono text-green">${fmtMoney(p.cumCph)}/hr</strong>`;
         };
-        dot.onmouseenter = show;
-        dot.onclick = show;
+        dot.onmouseenter = show; dot.onclick = show;
       });
 
-      const best5 = items.filter((i) => !i.is_hardware && i.hours >= 5 && i.cost_per_hr !== null)
-        .sort((a, b) => a.cost_per_hr - b.cost_per_hr).slice(0, 5);
-      const worst5 = items.filter((i) => !i.is_hardware && i.hours > 0)
-        .sort((a, b) => b.cost_per_hr - a.cost_per_hr).slice(0, 5);
+      const best5 = items.filter((i) => !i.is_hardware && !i.is_bundle && i.hours >= 5 && i.cost_per_hr !== null).sort((a, b) => a.cost_per_hr - b.cost_per_hr).slice(0, 5);
+      const worst5 = items.filter((i) => !i.is_hardware && !i.is_bundle && i.hours > 0).sort((a, b) => b.cost_per_hr - a.cost_per_hr).slice(0, 5);
 
-      $("#best-value-list").innerHTML = best5.map((g) => `
-        <div class="rank-row">
-          <span>${g.title} <small style="color:var(--muted);">(${fmtHrs(g.hours)})</small></span>
-          <span class="mono text-green">${fmtMoney(g.cost_per_hr)}/hr</span>
-        </div>
-      `).join("") || `<small style="color:var(--muted);">No games with &ge;5h played.</small>`;
-
-      $("#worst-value-list").innerHTML = worst5.map((g) => `
-        <div class="rank-row">
-          <span>${g.title} <small style="color:var(--muted);">(${fmtHrs(g.hours)})</small></span>
-          <span class="mono text-red">${fmtMoney(g.cost_per_hr)}/hr</span>
-        </div>
-      `).join("") || `<small style="color:var(--muted);">No matched games found.</small>`;
+      $("#best-value-list").innerHTML = best5.map((g) => `<div class="rank-row"><span>${g.title} <small style="color:var(--muted);">(${fmtHrs(g.hours)})</small></span><span class="mono text-green">${fmtMoney(g.cost_per_hr)}/hr</span></div>`).join("") || `<small style="color:var(--muted);">No single games with &ge;5h played.</small>`;
+      $("#worst-value-list").innerHTML = worst5.map((g) => `<div class="rank-row"><span>${g.title} <small style="color:var(--muted);">(${fmtHrs(g.hours)})</small></span><span class="mono text-red">${fmtMoney(g.cost_per_hr)}/hr</span></div>`).join("") || `<small style="color:var(--muted);">No single games matched.</small>`;
     }
 
     function renderYearly() {
       const items = getFilteredLedger();
       const byYear = {};
-      items.forEach((i) => {
-        byYear[i.year] = byYear[i.year] || { year: i.year, spend: 0, hours: 0, count: 0 };
-        byYear[i.year].spend += i.price;
-        byYear[i.year].hours += i.hours;
-        byYear[i.year].count += 1;
-      });
+      items.forEach((i) => { byYear[i.year] = byYear[i.year] || { year: i.year, spend: 0, hours: 0, count: 0 }; byYear[i.year].spend += i.price; byYear[i.year].hours += i.hours; byYear[i.year].count += 1; });
       const rows = Object.values(byYear).sort((a, b) => a.year - b.year);
-      const W = 720, H = 240, P = 36;
-      const maxS = Math.max(10, ...rows.map((r) => r.spend));
-      const maxH = Math.max(10, ...rows.map((r) => r.hours));
-      const slot = (W - P * 2) / Math.max(1, rows.length);
-      const bw = Math.min(24, slot * 0.34);
+      const W = 720, H = 240, P = 36, maxS = Math.max(10, ...rows.map((r) => r.spend)), maxH = Math.max(10, ...rows.map((r) => r.hours));
+      const slot = (W - P * 2) / Math.max(1, rows.length), bw = Math.min(24, slot * 0.34);
 
       $("#yearly-chart").innerHTML = rows.length ? `
         <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:250px;">
           ${rows.map((r, idx) => {
-            const x = P + idx * slot + slot / 2;
-            const sh = (r.spend / maxS) * (H - P * 2);
-            const hh = (r.hours / maxH) * (H - P * 2);
-            return `
-              <rect x="${(x - bw - 2).toFixed(1)}" y="${(H - P - sh).toFixed(1)}" width="${bw}" height="${sh.toFixed(1)}" fill="#66c0f4" rx="3" />
-              <rect x="${(x + 2).toFixed(1)}" y="${(H - P - hh).toFixed(1)}" width="${bw}" height="${hh.toFixed(1)}" fill="#a4d007" rx="3" />
-              <text x="${x.toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#8f98a0" font-size="11">${r.year}</text>
-            `;
+            const x = P + idx * slot + slot / 2, sh = (r.spend / maxS) * (H - P * 2), hh = (r.hours / maxH) * (H - P * 2);
+            return `<rect x="${(x - bw - 2).toFixed(1)}" y="${(H - P - sh).toFixed(1)}" width="${bw}" height="${sh.toFixed(1)}" fill="#66c0f4" rx="3" /><rect x="${(x + 2).toFixed(1)}" y="${(H - P - hh).toFixed(1)}" width="${bw}" height="${hh.toFixed(1)}" fill="#a4d007" rx="3" /><text x="${x.toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#8f98a0" font-size="11">${r.year}</text>`;
           }).join("")}
-        </svg>
-        <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">
-          <span class="text-blue">&#9632; Spend</span> &nbsp; <span class="text-green">&#9632; Matched Hours</span>
-        </div>
-      ` : "";
+        </svg><div style="font-size:0.78rem;color:var(--muted);margin-top:4px;"><span class="text-blue">&#9632; Spend</span> &nbsp; <span class="text-green">&#9632; Matched Hours</span></div>` : "";
 
-      $("#yearly-cards").innerHTML = rows.map((r) => `
-        <div class="card">
-          <div class="kpi-label">${r.year} (${r.count} items)</div>
-          <div class="kpi-value mono" style="font-size:1.2rem;">${fmtMoney(r.spend)}</div>
-          <div class="kpi-sub mono">${fmtHrs(r.hours)} &bull; ${r.hours > 0 ? fmtMoney(r.spend / r.hours) + "/hr" : "—"}</div>
-        </div>
-      `).join("");
+      $("#yearly-cards").innerHTML = rows.map((r) => `<div class="card"><div class="kpi-label">${r.year} (${r.count} items)</div><div class="kpi-value mono" style="font-size:1.2rem;">${fmtMoney(r.spend)}</div><div class="kpi-sub mono">${fmtHrs(r.hours)} &bull; ${r.hours > 0 ? fmtMoney(r.spend / r.hours) + "/hr" : "—"}</div></div>`).join("");
     }
 
     function renderBacklog() {
       const items = getFilteredLedger();
-      const baseSpend = items.reduce((s, i) => s + i.price, 0);
-      const baseHours = items.reduce((s, i) => s + i.hours, 0);
+      const baseSpend = items.reduce((s, i) => s + i.price, 0), baseHours = items.reduce((s, i) => s + i.hours, 0);
       const simHours = baseHours + state.simIds.size * 15;
-      const baseCph = baseHours > 0 ? baseSpend / baseHours : 0;
-      const simCph = simHours > 0 ? baseSpend / simHours : 0;
+      const baseCph = baseHours > 0 ? baseSpend / baseHours : 0, simCph = simHours > 0 ? baseSpend / simHours : 0;
 
-      $("#sim-banner").innerHTML = `
-        <div>
-          <strong>+15h Backlog Simulator:</strong>
-          ${state.simIds.size} game(s) simulated (+${state.simIds.size * 15}h) &rarr;
-          Library $/hr moves from <span class="mono">${fmtMoney(baseCph)}/hr</span> to
-          <strong class="mono text-green">${fmtMoney(simCph)}/hr</strong>
-        </div>
-        ${state.simIds.size ? `<button id="reset-sim-btn">Reset Sim</button>` : ""}
-      `;
+      $("#sim-banner").innerHTML = `<div><strong>+15h Backlog Simulator:</strong> ${state.simIds.size} game(s) simulated (+${state.simIds.size * 15}h) &rarr; Library $/hr moves from <span class="mono">${fmtMoney(baseCph)}/hr</span> to <strong class="mono text-green">${fmtMoney(simCph)}/hr</strong></div>${state.simIds.size ? `<button id="reset-sim-btn">Reset Sim</button>` : ""}`;
       if ($("#reset-sim-btn")) $("#reset-sim-btn").onclick = () => { state.simIds.clear(); renderBacklog(); };
 
       const genres = ["All", ...new Set(state.data.backlog.flatMap((b) => b.genres))];
-      $("#genre-pills").innerHTML = genres.map((g) => `
-        <button class="pill ${g === state.selectedGenre ? "active" : ""}" data-genre="${g}">${g}</button>
-      `).join("");
-      document.querySelectorAll("[data-genre]").forEach((btn) => {
-        btn.onclick = () => { state.selectedGenre = btn.dataset.genre; renderBacklog(); };
-      });
+      $("#genre-pills").innerHTML = genres.map((g) => `<button class="pill ${g === state.selectedGenre ? "active" : ""}" data-genre="${g}">${g}</button>`).join("");
+      document.querySelectorAll("[data-genre]").forEach((btn) => { btn.onclick = () => { state.selectedGenre = btn.dataset.genre; renderBacklog(); }; });
 
       const list = state.data.backlog.filter((b) => state.selectedGenre === "All" || b.genres.includes(state.selectedGenre));
       $("#backlog-grid").innerHTML = list.map((b, i) => {
         const active = state.simIds.has(b.id);
-        return `
-          <div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-              <strong>#${i + 1} ${b.title}</strong>
-              <span class="badge badge-green">Taste ${b.taste_fit}%</span>
-            </div>
-            <div class="mono" style="font-size:0.84rem;color:var(--muted);margin:6px 0;">
-              Paid ${fmtMoney(b.price)} &bull; Logged ${fmtHrs(b.hours)}
-            </div>
-            <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px;">
-              ${b.genres.map((g) => `<span class="badge">${g}</span>`).join("")}
-              ${b.offline_flag ? `<span class="badge badge-amber">Possible Offline Deck Hrs</span>` : ""}
-            </div>
-            <button class="${active ? "btn-green" : ""}" data-sim="${b.id}" style="width:100%;">
-              ${active ? "Simulated (+15h Active)" : "+15h Sim"}
-            </button>
-          </div>
-        `;
+        return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;"><strong>#${i + 1} ${b.title}</strong><span class="badge badge-green">Taste ${b.taste_fit}%</span></div><div class="mono" style="font-size:0.84rem;color:var(--muted);margin:6px 0;">Paid ${fmtMoney(b.price)} &bull; Logged ${fmtHrs(b.hours)}</div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px;">${b.genres.map((g) => `<span class="badge">${g}</span>`).join("")}${b.offline_flag ? `<span class="badge badge-amber">Possible Offline Deck Hrs</span>` : ""}</div><button class="${active ? "btn-green" : ""}" data-sim="${b.id}" style="width:100%;">${active ? "Simulated (+15h Active)" : "+15h Sim"}</button></div>`;
       }).join("") || `<p style="color:var(--muted);">No underplayed backlog titles match this genre.</p>`;
 
-      document.querySelectorAll("[data-sim]").forEach((btn) => {
-        btn.onclick = () => {
-          const id = Number(btn.dataset.sim);
-          state.simIds.has(id) ? state.simIds.delete(id) : state.simIds.add(id);
-          renderBacklog();
-        };
-      });
+      document.querySelectorAll("[data-sim]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.sim); state.simIds.has(id) ? state.simIds.delete(id) : state.simIds.add(id); renderBacklog(); }; });
     }
 
     function renderLedger() {
       let rows = getFilteredLedger();
       const q = state.search.toLowerCase();
-      if (q) {
-        rows = rows.filter((r) =>
-          r.title.toLowerCase().includes(q) ||
-          r.date.includes(q) ||
-          r.type.toLowerCase().includes(q)
-        );
-      }
+      if (q) rows = rows.filter((r) => r.title.toLowerCase().includes(q) || r.date.includes(q) || r.type.toLowerCase().includes(q));
       rows.sort((a, b) => {
-        const av = a[state.sortKey] ?? 999999;
-        const bv = b[state.sortKey] ?? 999999;
-        if (av < bv) return state.sortAsc ? -1 : 1;
-        if (av > bv) return state.sortAsc ? 1 : -1;
-        return 0;
+        const av = a[state.sortKey] ?? 999999, bv = b[state.sortKey] ?? 999999;
+        return av < bv ? (state.sortAsc ? -1 : 1) : av > bv ? (state.sortAsc ? 1 : -1) : 0;
       });
-
-      $("#ledger-body").innerHTML = rows.map((r) => `
-        <tr>
-          <td class="mono">${r.date}</td>
-          <td>${r.title}${r.offline_flag ? `<span class="badge badge-amber" style="margin-left:6px;">Offline?</span>` : ""}</td>
-          <td><span class="badge">${r.type}</span></td>
-          <td class="mono">${fmtMoney(r.price)}</td>
-          <td class="mono">${fmtHrs(r.hours)}</td>
-          <td class="mono">${r.cost_per_hr !== null ? fmtMoney(r.cost_per_hr) + "/hr" : "—"}</td>
-        </tr>
-      `).join("");
+      $("#ledger-body").innerHTML = rows.map((r) => `<tr><td class="mono">${r.date}</td><td>${r.title}${r.offline_flag ? `<span class="badge badge-amber" style="margin-left:6px;">Offline?</span>` : ""}</td><td><span class="badge">${r.type}</span></td><td class="mono">${fmtMoney(r.price)}</td><td class="mono">${fmtHrs(r.hours)}</td><td class="mono">${r.cost_per_hr !== null ? fmtMoney(r.cost_per_hr) + "/hr" : "—"}</td></tr>`).join("");
     }
 
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.onclick = () => {
         document.querySelectorAll(".tab-btn, .tab-panel").forEach((el) => el.classList.remove("active"));
-        btn.classList.add("active");
-        $(`#tab-${btn.dataset.tab}`).classList.add("active");
+        btn.classList.add("active"); $(`#tab-${btn.dataset.tab}`).classList.add("active");
       };
     });
     $("#hw-toggle").onchange = (e) => { state.includeHardware = e.target.checked; renderAll(); };
     $("#ledger-search").oninput = (e) => { state.search = e.target.value; renderLedger(); };
     document.querySelectorAll("[data-sort]").forEach((btn) => {
-      btn.onclick = () => {
-        const key = btn.dataset.sort;
-        state.sortAsc = state.sortKey === key ? !state.sortAsc : false;
-        state.sortKey = key;
-        renderLedger();
-      };
+      btn.onclick = () => { const key = btn.dataset.sort; state.sortAsc = state.sortKey === key ? !state.sortAsc : false; state.sortKey = key; renderLedger(); };
     });
 
     $("#open-upload-btn").onclick = () => $("#upload-modal").classList.add("open");
     $("#close-upload-btn").onclick = () => $("#upload-modal").classList.remove("open");
 
-    $("#upload-form").onsubmit = async (e) => {
-      e.preventDefault();
-      $("#upload-error").textContent = "";
-      try {
-        const playtimeFile = $("#inp-playtime").files[0];
-        const purchaseFile = $("#inp-purchase").files[0];
-        const pastedPurchase = $("#inp-purchase-text").value.trim();
-        if (!playtimeFile) throw new Error("Please select your Playtime CSV file.");
-        if (!purchaseFile && !pastedPurchase) throw new Error("Please upload a Purchase History file or paste the table text.");
+    // Auto-save pasted drafts so app-switching on mobile doesn't lose them
+    ["inp-name", "inp-playtime-text", "inp-purchase-text", "inp-currency", "inp-verify"].forEach((id) => {
+      const el = document.getElementById(id);
+      const saved = localStorage.getItem("scpp_draft_" + id);
+      if (saved) el.value = saved;
+      el.addEventListener("input", () => { try { localStorage.setItem("scpp_draft_" + id, el.value); } catch {} });
+    });
 
-        const playtimeText = await playtimeFile.text();
-        const purchaseText = purchaseFile ? await purchaseFile.text() : pastedPurchase;
-        const isPurchaseCsv = purchaseFile ? purchaseFile.name.toLowerCase().endsWith(".csv") : false;
+    function showErr(msg) { const box = $("#upload-error"); box.textContent = msg; box.style.display = "block"; }
+    function readFile(file) {
+      return new Promise((res, rej) => {
+        const fr = new FileReader();
+        fr.onload = () => res(String(fr.result || ""));
+        fr.onerror = () => rej(new Error("Could not read file."));
+        fr.readAsText(file);
+      });
+    }
+
+    $("#build-btn").onclick = async () => {
+      $("#upload-error").style.display = "none";
+      try {
+        const ptFile = $("#inp-playtime").files[0], ptPaste = $("#inp-playtime-text").value.trim();
+        const puFile = $("#inp-purchase").files[0], puPaste = $("#inp-purchase-text").value.trim();
+        if (!ptFile && !ptPaste) throw new Error("Please upload your Playtime CSV or paste it in the box.");
+        if (!puFile && !puPaste) throw new Error("Please upload your Purchase History or paste it in the box.");
+
+        const playtimeText = ptFile ? await readFile(ptFile) : ptPaste;
+        const purchaseText = puFile ? await readFile(puFile) : puPaste;
+        const isPurchaseCsv = puFile ? puFile.name.toLowerCase().endsWith(".csv") : false;
 
         state.data = buildDashboardPayload({
-          playtimeText,
-          purchaseText,
-          isPurchaseCsv,
+          playtimeText, purchaseText, isPurchaseCsv,
           displayName: $("#inp-name").value,
           currency: $("#inp-currency").value,
           verifyTotal: parseFloat($("#inp-verify").value) || 0
         });
-        state.eraId = "all";
-        state.simIds.clear();
+        try { localStorage.setItem("scpp_saved_data", JSON.stringify(state.data)); } catch {}
+        state.eraId = "all"; state.simIds.clear();
         $("#upload-modal").classList.remove("open");
         renderAll();
       } catch (err) {
-        $("#upload-error").textContent = err.message || "Failed to parse files.";
+        showErr(err.message || "Failed to parse files.");
       }
     };
 
     function loadDemo() {
-      state.data = buildDashboardPayload({
-        playtimeText: DEMO_PLAYTIME_CSV,
-        purchaseText: DEMO_PURCHASES_CSV,
-        isPurchaseCsv: true,
-        displayName: "Demo Gamer",
-        currency: "$",
-        verifyTotal: 956.90
-      });
-      state.eraId = "all";
-      state.simIds.clear();
+      state.data = buildDashboardPayload({ playtimeText: DEMO_PLAYTIME_CSV, purchaseText: DEMO_PURCHASES_CSV, isPurchaseCsv: true, displayName: "Demo Gamer", currency: "$", verifyTotal: 956.90 });
+      state.eraId = "all"; state.simIds.clear();
       renderAll();
     }
-
     $("#load-demo-btn").onclick = () => { loadDemo(); $("#upload-modal").classList.remove("open"); };
 
     $("#export-html-btn").onclick = () => {
@@ -967,8 +958,7 @@ Divinity: Original Sin 2,0.0,0%,RPG;Strategy`;
       const slotScript = document.createElement("script");
       slotScript.textContent = `window.__EMBEDDED_DATA__ = ${JSON.stringify(state.data)};`;
       clone.querySelector("head").appendChild(slotScript);
-      const html = "<!DOCTYPE html>\n" + clone.outerHTML;
-      const blob = new Blob([html], { type: "text/html" });
+      const blob = new Blob(["<!DOCTYPE html>\n" + clone.outerHTML], { type: "text/html" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       const safe = (state.data?.meta?.display_name || "steam").replace(/[^a-z0-9]/gi, "").toLowerCase() || "steam";
@@ -980,7 +970,10 @@ Divinity: Original Sin 2,0.0,0%,RPG;Strategy`;
       state.data = window.__EMBEDDED_DATA__;
       renderAll();
     } else {
-      loadDemo();
+      try {
+        const cached = localStorage.getItem("scpp_saved_data");
+        if (cached) { state.data = JSON.parse(cached); renderAll(); } else { loadDemo(); }
+      } catch { loadDemo(); }
     }
   </script>
 </body>
