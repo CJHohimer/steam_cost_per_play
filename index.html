@@ -109,6 +109,7 @@
     }
     .badge-amber { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
     .badge-green { background: rgba(164, 208, 7, 0.16); color: var(--green); }
+    .badge-red { background: rgba(239, 68, 68, 0.16); color: var(--red); }
 
     .svg-wrap { width: 100%; overflow-x: auto; }
     .inspector {
@@ -126,7 +127,7 @@
     }
 
     .ledger-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-    input[type="text"], input[type="number"], input[type="file"], textarea {
+    input[type="text"], input[type="number"], input[type="file"], textarea, select {
       background: #0f1722; border: 1px solid var(--border); color: var(--text);
       padding: 8px 10px; border-radius: 6px; font-size: 0.85rem; width: 100%;
     }
@@ -134,6 +135,28 @@
     th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid rgba(42, 71, 94, 0.55); }
     th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; }
     .table-wrap { overflow-x: auto; }
+
+    /* Buy Advisor styles */
+    .advisor-search-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .advisor-results { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .deal-chip {
+      display: flex; align-items: center; gap: 8px; text-align: left;
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; color: var(--text); cursor: pointer; font-size: 0.82rem;
+    }
+    .deal-chip:hover { border-color: var(--blue); }
+    .verdict-card {
+      border-left: 4px solid var(--blue);
+      background: linear-gradient(135deg, var(--card), var(--card-2));
+    }
+    .verdict-buy { border-left-color: var(--green); }
+    .verdict-wait { border-left-color: var(--amber); }
+    .verdict-skip { border-left-color: var(--red); }
+    .price-bar-track {
+      height: 10px; background: #0f1722; border-radius: 99px; position: relative;
+      margin: 14px 0 8px; overflow: hidden; border: 1px solid var(--border);
+    }
+    .price-bar-fill { height: 100%; border-radius: 99px; transition: width 0.25s ease; }
 
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(6, 10, 16, 0.85);
@@ -162,7 +185,7 @@
     <div class="header-inner">
       <div class="header-top">
         <div class="brand">
-          <h1 id="app-title">Steam Cost-Per-Play & Backlog Optimizer</h1>
+          <h1 id="app-title">Steam Cost-Per-Play &amp; Backlog Optimizer</h1>
           <small id="app-subtitle">100% local &amp; private — runs directly on your device</small>
         </div>
         <div class="controls">
@@ -185,6 +208,7 @@
       <button class="tab-btn active" data-tab="timeline">Timeline</button>
       <button class="tab-btn" data-tab="yearly">Yearly</button>
       <button class="tab-btn" data-tab="backlog">Backlog Rank</button>
+      <button class="tab-btn" data-tab="advisor">Buy Advisor</button>
       <button class="tab-btn" data-tab="ledger">Ledger</button>
     </nav>
 
@@ -223,6 +247,60 @@
       <div class="backlog-grid" id="backlog-grid"></div>
     </section>
 
+    <section id="tab-advisor" class="tab-panel">
+      <div class="card" style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <div>
+            <strong>Should I Buy? — Price Point &amp; Value Advisor</strong>
+            <div class="hint">Searches live PC/Steam deals via CheapShark (zero API keys) and scores against your personal genre hours &amp; backlog.</div>
+          </div>
+          <span class="badge">v3.0</span>
+        </div>
+        <div class="advisor-search-bar">
+          <input type="text" id="adv-query" placeholder="Search a game (e.g., Avowed, Kingdom Come II, Hades II)..." style="flex:1;min-width:200px;" />
+          <button id="adv-search-btn" class="btn-primary">Search Live Price</button>
+          <button id="adv-manual-toggle" class="btn-ghost">Manual Entry</button>
+        </div>
+        <div id="adv-search-status" class="hint" style="margin-bottom:8px;"></div>
+        <div id="adv-search-results" class="advisor-results"></div>
+
+        <div id="adv-manual-box" style="display:none;background:var(--card-2);padding:12px;border-radius:8px;margin-top:8px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+            <div>
+              <label style="font-size:0.78rem;color:var(--blue);display:block;margin-bottom:3px;">Game Title</label>
+              <input type="text" id="adv-man-title" placeholder="Game name" />
+            </div>
+            <div>
+              <label style="font-size:0.78rem;color:var(--blue);display:block;margin-bottom:3px;">Genre</label>
+              <select id="adv-man-genre">
+                <option value="CRPG / RPG">CRPG / RPG</option>
+                <option value="Tactical / Strategy">Tactical / Strategy</option>
+                <option value="ARPG">ARPG</option>
+                <option value="Soulslike">Soulslike</option>
+                <option value="Roguelike">Roguelike</option>
+                <option value="Action">Action</option>
+                <option value="Survival / Sim">Survival / Sim</option>
+                <option value="Indie / Adventure">Indie / Adventure</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:0.78rem;color:var(--blue);display:block;margin-bottom:3px;">Current Price ($)</label>
+              <input type="number" step="0.01" id="adv-man-price" placeholder="59.99" />
+            </div>
+            <div>
+              <label style="font-size:0.78rem;color:var(--blue);display:block;margin-bottom:3px;">Expected Hours (optional)</label>
+              <input type="number" step="1" id="adv-man-hours" placeholder="Auto from library" />
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+            <button id="adv-eval-btn" class="btn-green">Evaluate Purchase</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="adv-verdict-container"></div>
+    </section>
+
     <section id="tab-ledger" class="tab-panel">
       <div class="card">
         <div class="ledger-tools">
@@ -250,7 +328,7 @@
     <div class="modal">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
         <h2 style="font-size:1.1rem;color:var(--blue);">Upload Steam Data &amp; Personalize</h2>
-        <span class="badge">v2.9</span>
+        <span class="badge">v3.0</span>
       </div>
       <form id="upload-form">
         <div class="form-group">
@@ -291,9 +369,6 @@
   </div>
 
   <script>
-    /* =========================================================================
-       SAFE STORAGE & GLOBAL ERROR HANDLER
-       ========================================================================= */
     function showGlobalErr(msg) {
       const el = document.getElementById("global-err");
       if (el) { el.textContent = "App Error: " + msg; el.style.display = "block"; }
@@ -301,16 +376,9 @@
     window.addEventListener("error", (e) => showGlobalErr(e.message || "Unexpected script error"));
     window.addEventListener("unhandledrejection", (e) => showGlobalErr(e.reason?.message || String(e.reason || "Promise error")));
 
-    function safeGet(key) {
-      try { return window.localStorage.getItem(key); } catch { return null; }
-    }
-    function safeSet(key, val) {
-      try { window.localStorage.setItem(key, val); } catch {}
-    }
+    function safeGet(key) { try { return window.localStorage.getItem(key); } catch { return null; } }
+    function safeSet(key, val) { try { window.localStorage.setItem(key, val); } catch {} }
 
-    /* =========================================================================
-       CONSTANTS & NORMALIZATION
-       ========================================================================= */
     const HARDWARE_KW = ["steam deck", "valve index", "steam controller", "steam link", "docking station", "carrying case"];
     const WALLET_KW = ["wallet credit", "add funds", "steam wallet", "gift card", "redeem"];
     const REFUND_KW = ["refund", "reversed", "chargeback"];
@@ -335,21 +403,12 @@
 
     function decodeEntities(str) {
       return String(str || "")
-        .replace(/&amp;/gi, "&")
-        .replace(/&trade;/gi, "")
-        .replace(/&reg;/gi, "")
-        .replace(/&copy;/gi, "")
-        .replace(/View Shipment Details/gi, "")
-        .trim();
+        .replace(/&amp;/gi, "&").replace(/&trade;/gi, "").replace(/&reg;/gi, "").replace(/&copy;/gi, "")
+        .replace(/View Shipment Details/gi, "").trim();
     }
 
     function normalizeTitle(str) {
-      return decodeEntities(str)
-        .toLowerCase()
-        .replace(/[™®©:–—\-']/g, " ")
-        .replace(/[^a-z0-9\s]/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
+      return decodeEntities(str).toLowerCase().replace(/[™®©:–—\-']/g, " ").replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, " ").trim();
     }
 
     function canonicalTitle(str) {
@@ -366,30 +425,26 @@
         "single player", "survival mode", "gold classic", "maximum edition",
         "row", "bethesda", "2007", "2009", "2010", "2014", "20 year celebration"
       ];
-      for (const suf of suffixes) {
-        s = s.replace(new RegExp(`\\b${suf}\\b`, "g"), " ");
-      }
+      for (const suf of suffixes) s = s.replace(new RegExp(`\\b${suf}\\b`, "g"), " ");
       return s.replace(/\s+/g, " ").trim();
     }
 
     function isDlcOrAddon(title, type = "") {
       const blob = `${title} ${type}`.toLowerCase();
-      if (DLC_KW.some((k) => blob.includes(k))) return true;
-      if (/^\$\d+\s+pack$/i.test(title.trim())) return true;
-      return false;
+      return DLC_KW.some((k) => blob.includes(k)) || /^\$\d+\s+pack$/i.test(title.trim());
     }
 
     function inferGenresFromTitle(title) {
       const t = title.toLowerCase();
       const g = [];
-      if (/(baldur|divinity|pillars|pathfinder|wasteland|shadowrun|icewind|dragon age|solasta|disco elysium|kotor|knights of the old republic|fallout\b|fallout 2|fallout new vegas|fallout 3|fallout 4|elder scrolls|oblivion|skyrim|morrowind|outer worlds|greedfall|bard|expeditions|deus ex|mass effect|cyberpunk|witcher|outward|kingdoms of amalur|fable|gothic|arcania|ember|last remnant|anachronox|enderal)/i.test(t)) g.push("CRPG / RPG");
-      if (/(tactics|fell seal|battle brothers|xcom|solasta|shadowrun|wasteland|expeditions|divinity|baldur|pathfinder|age of wonders|total war|supreme commander|company of heroes|dawn of war|battlestar|triangle)/i.test(t)) g.push("Tactical / Strategy");
-      if (/(grim dawn|diablo|torchlight|titan quest|path of exile|van helsing|victor vran|dungeon siege|undecember)/i.test(t)) g.push("ARPG");
-      if (/(dark souls|elden ring|sekiro|lords of the fallen)/i.test(t)) g.push("Soulslike");
-      if (/(hades|brotato|dead cells|rogue legacy|slay the spire|kill knight|barotrauma)/i.test(t)) g.push("Roguelike");
-      if (/(borderlands|halo|wolfenstein|bioshock|half life|counter strike|left 4 dead|helldivers|deep rock|crysis|just cause|batman|spider man|tomb raider|hitman|shadow of mordor|castlevania|darksiders|ascent|star wars|marathon|ace combat|spec ops|fear|f\.e\.a\.r|mafia|saints row|space marine|vermintide|tmnt|ninja turtles|chivalry|metro 2033|red faction|hellblade|darkness ii|dark messiah|kane|homefront|thief|outlast)/i.test(t)) g.push("Action");
-      if (/(stardew|zomboid|valheim|long dark|don't starve|no man's sky|ark|starbound|cities|planet coaster|wolfquest|besiege|barotrauma|mini motorways|mini metro|poly bridge)/i.test(t)) g.push("Survival / Sim");
-      if (/(hollow knight|celeste|outer wilds|portal|jackbox|rocket league|fifa|need for speed|orcs must die|walking dead|wolf among us|telltale|sam & max|puzzle agent|scribblenauts|gauntlet|tales from the borderlands|lara croft|lethal company)/i.test(t)) g.push("Indie / Adventure");
+      if (/(baldur|divinity|pillars|pathfinder|wasteland|shadowrun|icewind|dragon age|solasta|disco elysium|kotor|knights of the old republic|fallout\b|fallout 2|fallout new vegas|fallout 3|fallout 4|elder scrolls|oblivion|skyrim|morrowind|outer worlds|greedfall|bard|expeditions|deus ex|mass effect|cyberpunk|witcher|outward|kingdoms of amalur|fable|gothic|arcania|ember|last remnant|anachronox|enderal|avowed|kingdom come|starfield|persona|metaphor|final fantasy)/i.test(t)) g.push("CRPG / RPG");
+      if (/(tactics|fell seal|battle brothers|xcom|solasta|shadowrun|wasteland|expeditions|divinity|baldur|pathfinder|age of wonders|total war|supreme commander|company of heroes|dawn of war|battlestar|triangle|civilization|civ\b|frostpunk|into the breach)/i.test(t)) g.push("Tactical / Strategy");
+      if (/(grim dawn|diablo|torchlight|titan quest|path of exile|van helsing|victor vran|dungeon siege|undecember|last epoch|poe)/i.test(t)) g.push("ARPG");
+      if (/(dark souls|elden ring|sekiro|lords of the fallen|lies of p|black myth|bloodborne|nioh|armored core)/i.test(t)) g.push("Soulslike");
+      if (/(hades|brotato|dead cells|rogue legacy|slay the spire|kill knight|barotrauma|balatro|vampire survivors|risk of rain)/i.test(t)) g.push("Roguelike");
+      if (/(borderlands|halo|wolfenstein|bioshock|half life|counter strike|left 4 dead|helldivers|deep rock|crysis|just cause|batman|spider man|tomb raider|hitman|shadow of mordor|castlevania|darksiders|ascent|star wars|marathon|ace combat|spec ops|fear|f\.e\.a\.r|mafia|saints row|space marine|vermintide|tmnt|ninja turtles|chivalry|metro 2033|red faction|hellblade|darkness ii|dark messiah|kane|homefront|thief|outlast|doom|stalker)/i.test(t)) g.push("Action");
+      if (/(stardew|zomboid|valheim|long dark|don't starve|no man's sky|ark|starbound|cities|planet coaster|wolfquest|besiege|barotrauma|mini motorways|mini metro|poly bridge|subnautica|factorio|satisfactory|rimworld|enshrouded|palworld)/i.test(t)) g.push("Survival / Sim");
+      if (/(hollow knight|celeste|outer wilds|portal|jackbox|rocket league|fifa|need for speed|orcs must die|walking dead|wolf among us|telltale|sam & max|puzzle agent|scribblenauts|gauntlet|tales from the borderlands|lara croft|lethal company|silksong|dave the diver|dredge)/i.test(t)) g.push("Indie / Adventure");
       return g.length ? g.slice(0, 3) : ["Action / Adventure"];
     }
 
@@ -426,18 +481,13 @@
 
     function detectDelimiter(text) {
       const firstLine = (text.split(/\r?\n/).find((l) => l.trim()) || "");
-      const counts = [
-        [",", (firstLine.match(/,/g) || []).length],
-        [";", (firstLine.match(/;/g) || []).length],
-        ["\t", (firstLine.match(/\t/g) || []).length]
-      ].sort((a, b) => b[1] - a[1]);
+      const counts = [[",", (firstLine.match(/,/g) || []).length], [";", (firstLine.match(/;/g) || []).length], ["\t", (firstLine.match(/\t/g) || []).length]].sort((a, b) => b[1] - a[1]);
       return counts[0][1] > 0 ? counts[0][0] : ",";
     }
 
     function parseCSV(text) {
       const delim = detectDelimiter(text);
-      const rows = [];
-      let row = [], cell = "", inQuotes = false;
+      const rows = []; let row = [], cell = "", inQuotes = false;
       const clean = text.replace(/^\uFEFF/, "");
       for (let i = 0; i < clean.length; i++) {
         const ch = clean[i], next = clean[i + 1];
@@ -450,117 +500,61 @@
           else if (ch === delim) { row.push(cell); cell = ""; }
           else if (ch === "\n" || ch === "\r") {
             if (ch === "\r" && next === "\n") i++;
-            row.push(cell);
-            if (row.some((c) => c.trim() !== "")) rows.push(row);
+            row.push(cell); if (row.some((c) => c.trim() !== "")) rows.push(row);
             row = []; cell = "";
           } else { cell += ch; }
         }
       }
-      if (cell.length || row.length) {
-        row.push(cell);
-        if (row.some((c) => c.trim() !== "")) rows.push(row);
-      }
+      if (cell.length || row.length) { row.push(cell); if (row.some((c) => c.trim() !== "")) rows.push(row); }
       if (rows.length < 2) return [];
       const headers = rows[0].map((h) => h.trim());
-      return rows.slice(1).map((r) => {
-        const obj = {};
-        headers.forEach((h, idx) => { obj[h] = (r[idx] || "").trim(); });
-        return obj;
-      });
+      return rows.slice(1).map((r) => { const obj = {}; headers.forEach((h, idx) => { obj[h] = (r[idx] || "").trim(); }); return obj; });
     }
 
     function pickField(row, candidates, exclude = []) {
       const keys = Object.keys(row);
       for (const c of candidates) {
-        const found = keys.find((k) => {
-          const kl = k.toLowerCase();
-          return kl.includes(c) && !exclude.some((ex) => kl.includes(ex));
-        });
+        const found = keys.find((k) => { const kl = k.toLowerCase(); return kl.includes(c) && !exclude.some((ex) => kl.includes(ex)); });
         if (found && row[found] !== undefined && row[found] !== "") return row[found];
       }
       return "";
     }
 
     function similarity(a, b) {
-      if (!a || !b) return 0;
-      if (a === b) return 1;
-      if (a.length < 2 || b.length < 2) return 0;
+      if (!a || !b) return 0; if (a === b) return 1; if (a.length < 2 || b.length < 2) return 0;
       const bigrams = new Map();
-      for (let i = 0; i < a.length - 1; i++) {
-        const bg = a.slice(i, i + 2);
-        bigrams.set(bg, (bigrams.get(bg) || 0) + 1);
-      }
+      for (let i = 0; i < a.length - 1; i++) { const bg = a.slice(i, i + 2); bigrams.set(bg, (bigrams.get(bg) || 0) + 1); }
       let matches = 0;
-      for (let i = 0; i < b.length - 1; i++) {
-        const bg = b.slice(i, i + 2);
-        const count = bigrams.get(bg) || 0;
-        if (count > 0) { bigrams.set(bg, count - 1); matches++; }
-      }
+      for (let i = 0; i < b.length - 1; i++) { const bg = b.slice(i, i + 2); const count = bigrams.get(bg) || 0; if (count > 0) { bigrams.set(bg, count - 1); matches++; } }
       return (2 * matches) / (a.length + b.length - 2);
     }
 
-    /* =========================================================================
-       PLAYTIME PARSER (CSV OR STEAM PROFILE "ALL GAMES" COPY-PASTE)
-       ========================================================================= */
     function parseSteamGamesPaste(text) {
       const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      const games = [];
-      let i = 0;
-      const skipHeaders = new Set([
-        "games", "find a game", "playtime", "name", "achievement completion",
-        "remote download status:", "unable to reach your pc", "learn more", "»"
-      ]);
-
+      const games = []; let i = 0;
+      const skipHeaders = new Set(["games", "find a game", "playtime", "name", "achievement completion", "remote download status:", "unable to reach your pc", "learn more", "»"]);
       while (i < lines.length) {
         const l = lines[i];
-        if (skipHeaders.has(l.toLowerCase()) || /^all games\s*\(\d+\)$/i.test(l) || /^\+\d+$/.test(l)) {
-          i++;
-          continue;
-        }
-        // Check if this is a game entry (either duplicated title line or followed by TOTAL PLAYED / ACHIEVEMENTS)
+        if (skipHeaders.has(l.toLowerCase()) || /^all games\s*\(\d+\)$/i.test(l) || /^\+\d+$/.test(l)) { i++; continue; }
         const next = lines[i + 1] || "";
         const isDupTitle = next === l || (l.length >= 4 && l.toLowerCase() === (next + next).toLowerCase());
         const isGameStart = isDupTitle || /^TOTAL PLAYED$/i.test(next) || /^ACHIEVEMENTS$/i.test(next);
-
         if (isGameStart) {
           const title = decodeEntities(isDupTitle ? next : l);
           i += isDupTitle ? 2 : 1;
-          let hours = 0;
-          let achPct = 0;
-          let achText = "";
-
+          let hours = 0, achPct = 0, achText = "";
           while (i < lines.length) {
             const cur = lines[i];
-            if (/^TOTAL PLAYED$/i.test(cur)) {
-              hours = parseHours(lines[i + 1] || "0");
-              i += 2;
-            } else if (/^ACHIEVEMENTS$/i.test(cur)) {
+            if (/^TOTAL PLAYED$/i.test(cur)) { hours = parseHours(lines[i + 1] || "0"); i += 2; }
+            else if (/^ACHIEVEMENTS$/i.test(cur)) {
               const frac = (lines[i + 1] || "").match(/(\d+)\s*\/\s*(\d+)/);
-              if (frac && Number(frac[2]) > 0) {
-                achPct = Math.round((Number(frac[1]) / Number(frac[2])) * 1000) / 10;
-                achText = `${frac[1]}/${frac[2]}`;
-              }
+              if (frac && Number(frac[2]) > 0) { achPct = Math.round((Number(frac[1]) / Number(frac[2])) * 1000) / 10; achText = `${frac[1]}/${frac[2]}`; }
               i += 2;
-            } else if (/^\+\d+$/.test(cur)) {
-              i++;
-            } else {
-              break;
-            }
+            } else if (/^\+\d+$/.test(cur)) { i++; }
+            else { break; }
           }
-
-          games.push({
-            title,
-            norm: normalizeTitle(title),
-            canon: canonicalTitle(title),
-            hours,
-            achievement_pct: achPct,
-            ach_text: achText,
-            genres: inferGenresFromTitle(title),
-            offline_flag: (achPct >= 20 && hours < 2) || (achPct > 0 && hours === 0)
-          });
-        } else {
-          i++;
-        }
+          games.push({ title, norm: normalizeTitle(title), canon: canonicalTitle(title), hours, achievement_pct: achPct, ach_text: achText, genres: inferGenresFromTitle(title), offline_flag: (achPct >= 20 && hours < 2) || (achPct > 0 && hours === 0) });
+        } else { i++; }
       }
       return games;
     }
@@ -576,33 +570,15 @@
         if (!title) return null;
         const hours = parseHours(pickField(row, ["playtime", "hours", "forever", "time"], ["2week", "recent", "last"]));
         const achPct = parsePrice(pickField(row, ["achievement", "ach", "completion"]));
-
         const rawGenreParts = [];
         for (const [k, v] of Object.entries(row)) {
-          if (/(genre|tag|categor)/i.test(k) && v) {
-            v.split(/[,;|\/]/).forEach((tok) => {
-              const clean = tok.trim();
-              if (clean && !NON_GENRE_FLAGS.has(clean.toLowerCase())) rawGenreParts.push(clean);
-            });
-          }
+          if (/(genre|tag|categor)/i.test(k) && v) v.split(/[,;|\/]/).forEach((tok) => { const clean = tok.trim(); if (clean && !NON_GENRE_FLAGS.has(clean.toLowerCase())) rawGenreParts.push(clean); });
         }
         const genres = [...new Set(rawGenreParts)].slice(0, 3);
-        return {
-          title,
-          norm: normalizeTitle(title),
-          canon: canonicalTitle(title),
-          hours,
-          achievement_pct: achPct,
-          ach_text: "",
-          genres: genres.length ? genres : inferGenresFromTitle(title),
-          offline_flag: (achPct >= 20 && hours < 2) || (achPct > 0 && hours === 0)
-        };
+        return { title, norm: normalizeTitle(title), canon: canonicalTitle(title), hours, achievement_pct: achPct, ach_text: "", genres: genres.length ? genres : inferGenresFromTitle(title), offline_flag: (achPct >= 20 && hours < 2) || (achPct > 0 && hours === 0) };
       }).filter(Boolean);
     }
 
-    /* =========================================================================
-       PURCHASE HISTORY PARSER (CSV OR STEAM ACCOUNT HISTORY COPY-PASTE)
-       ========================================================================= */
     function classifyCartItems(items) {
       if (items.length <= 1) {
         const single = items[0] || "";
@@ -610,13 +586,8 @@
         return { displayTitle: single, baseGames: [single], isMultiGameBundle: isNamedBundle };
       }
       const baseGames = items.filter((t) => !isDlcOrAddon(t));
-      // If all items share the same franchise root or only 1 non-DLC item exists, treat as Single Game + DLC
-      if (baseGames.length === 1) {
-        return { displayTitle: baseGames[0], baseGames, isMultiGameBundle: false };
-      }
-      if (baseGames.length === 0) {
-        return { displayTitle: items[0], baseGames: [items[0]], isMultiGameBundle: false };
-      }
+      if (baseGames.length === 1) return { displayTitle: baseGames[0], baseGames, isMultiGameBundle: false };
+      if (baseGames.length === 0) return { displayTitle: items[0], baseGames: [items[0]], isMultiGameBundle: false };
       return { displayTitle: baseGames.join(" + "), baseGames, isMultiGameBundle: true };
     }
 
@@ -624,7 +595,6 @@
       const rawRows = [];
       const cleanText = text.replace(/<[^>]+>/g, "\n");
       const dateLineRe = /^([A-Z][a-z]{2,8}\s+\d{1,2},\s+\d{4}|\d{4}-\d{2}-\d{2})\b/;
-
       if (isCsv && !dateLineRe.test(text.trim())) {
         const rows = parseCSV(text);
         for (const row of rows) {
@@ -632,59 +602,28 @@
           if (!title) continue;
           const items = title.split(/\s+\+\s+/).map((s) => s.trim()).filter(Boolean);
           const cart = classifyCartItems(items);
-          rawRows.push({
-            date: parseDate(pickField(row, ["date", "time", "purchased"])),
-            title: cart.displayTitle,
-            base_games: cart.baseGames,
-            type: pickField(row, ["type", "transaction", "method"]) || "Purchase",
-            price: Math.abs(parsePrice(pickField(row, ["total", "price", "amount", "cost"], ["balance", "wallet", "tax"]))),
-            is_refund: REFUND_KW.some((k) => `${title} ${row.Type || ""}`.toLowerCase().includes(k)),
-            is_bundle: cart.isMultiGameBundle
-          });
+          rawRows.push({ date: parseDate(pickField(row, ["date", "time", "purchased"])), title: cart.displayTitle, base_games: cart.baseGames, type: pickField(row, ["type", "transaction", "method"]) || "Purchase", price: Math.abs(parsePrice(pickField(row, ["total", "price", "amount", "cost"], ["balance", "wallet", "tax"]))), is_refund: REFUND_KW.some((k) => `${title} ${row.Type || ""}`.toLowerCase().includes(k)), is_bundle: cart.isMultiGameBundle });
         }
       } else {
-        const lines = cleanText.split(/\r?\n/);
-        const blocks = [];
-        let cur = null;
+        const lines = cleanText.split(/\r?\n/); const blocks = []; let cur = null;
         for (const rawLine of lines) {
-          const line = rawLine.trim();
-          if (!line) continue;
+          const line = rawLine.trim(); if (!line) continue;
           const m = line.match(dateLineRe);
-          if (m) {
-            if (cur) blocks.push(cur);
-            cur = { dateStr: m[1], lines: [line.slice(m[0].length).trim()].filter(Boolean) };
-          } else if (cur) {
-            if (/^©\s*20\d\d\s*Valve/i.test(line) || line === "STEAM") {
-              blocks.push(cur);
-              cur = null;
-              break;
-            }
-            cur.lines.push(line);
-          }
+          if (m) { if (cur) blocks.push(cur); cur = { dateStr: m[1], lines: [line.slice(m[0].length).trim()].filter(Boolean) }; }
+          else if (cur) { if (/^©\s*20\d\d\s*Valve/i.test(line) || line === "STEAM") { blocks.push(cur); cur = null; break; } cur.lines.push(line); }
         }
         if (cur) blocks.push(cur);
-
         for (const b of blocks) {
           const joined = b.lines.join(" ");
           const isRefund = b.lines.some((l) => /^Refund$/i.test(l)) || /refund/i.test(joined);
           const isWallet = WALLET_KW.some((k) => joined.toLowerCase().includes(k)) && !b.lines.some((l) => /In-Game Purchase/i.test(l));
-
-          const titles = [];
-          let txType = isRefund ? "Refund" : "Purchase";
-          let typeIdx = -1;
+          const titles = []; let txType = isRefund ? "Refund" : "Purchase"; let typeIdx = -1;
           for (let i = 0; i < b.lines.length; i++) {
             const l = b.lines[i];
-            if (/^(Purchase|Gift Purchase|In-Game Purchase|Refund|Market Transaction)$/i.test(l)) {
-              txType = l;
-              typeIdx = i;
-              break;
-            }
+            if (/^(Purchase|Gift Purchase|In-Game Purchase|Refund|Market Transaction)$/i.test(l)) { txType = l; typeIdx = i; break; }
             const cleanL = decodeEntities(l.replace(/\$\d+\.\d{2}.*/g, "").trim());
-            if (cleanL && !/^(Visa|MasterCard|PayPal|Retail|Wallet|-\d+%|\$)/i.test(cleanL)) {
-              titles.push(cleanL);
-            }
+            if (cleanL && !/^(Visa|MasterCard|PayPal|Retail|Wallet|-\d+%|\$)/i.test(cleanL)) titles.push(cleanL);
           }
-
           let price = 0;
           const afterType = typeIdx >= 0 ? b.lines.slice(typeIdx + 1) : b.lines;
           for (const l of afterType) {
@@ -693,56 +632,28 @@
             const prices = stripped.match(/\$\d+\.\d{2}/g);
             if (prices && prices.length) price = parsePrice(prices[prices.length - 1]);
           }
-
           const cart = classifyCartItems(titles.length ? titles : [decodeEntities(b.lines[0] || "")]);
-          if (cart.displayTitle) {
-            rawRows.push({
-              date: parseDate(b.dateStr),
-              title: cart.displayTitle,
-              base_games: cart.baseGames,
-              type: isWallet ? "Wallet Credit" : txType,
-              price,
-              is_refund: isRefund,
-              is_bundle: cart.isMultiGameBundle
-            });
-          }
+          if (cart.displayTitle) rawRows.push({ date: parseDate(b.dateStr), title: cart.displayTitle, base_games: cart.baseGames, type: isWallet ? "Wallet Credit" : txType, price, is_refund: isRefund, is_bundle: cart.isMultiGameBundle });
         }
       }
-
       const excluded = { wallet_topups: 0, refunds: 0 };
       const refundedTitles = new Set();
-      for (const r of rawRows) {
-        if (r.is_refund || REFUND_KW.some((k) => `${r.title} ${r.type}`.toLowerCase().includes(k))) {
-          refundedTitles.add(normalizeTitle(r.title));
-        }
-      }
-
+      for (const r of rawRows) if (r.is_refund || REFUND_KW.some((k) => `${r.title} ${r.type}`.toLowerCase().includes(k))) refundedTitles.add(normalizeTitle(r.title));
       const cleaned = [];
       for (const r of rawRows) {
         const blob = `${r.title} ${r.type}`.toLowerCase();
         if (WALLET_KW.some((k) => blob.includes(k))) { excluded.wallet_topups++; continue; }
         if (r.is_refund || REFUND_KW.some((k) => blob.includes(k)) || r.price <= 0) { excluded.refunds++; continue; }
         if (refundedTitles.has(normalizeTitle(r.title))) { excluded.refunds++; continue; }
-
         const isHardware = HARDWARE_KW.some((k) => blob.includes(k));
-        cleaned.push({
-          date: r.date,
-          year: parseInt(r.date.slice(0, 4), 10) || 2020,
-          title: r.title,
-          base_games: r.base_games,
-          type: isHardware ? "Hardware" : (r.is_bundle ? "Bundle" : r.type),
-          price: Math.round(r.price * 100) / 100,
-          is_hardware: isHardware,
-          is_bundle: r.is_bundle
-        });
+        cleaned.push({ date: r.date, year: parseInt(r.date.slice(0, 4), 10) || 2020, title: r.title, base_games: r.base_games, type: isHardware ? "Hardware" : (r.is_bundle ? "Bundle" : r.type), price: Math.round(r.price * 100) / 100, is_hardware: isHardware, is_bundle: r.is_bundle });
       }
       cleaned.sort((a, b) => a.date.localeCompare(b.date));
       return { purchases: cleaned, excluded };
     }
 
     function matchSingleTitleToLibrary(title, library) {
-      const pNorm = normalizeTitle(title);
-      const pCanon = canonicalTitle(title);
+      const pNorm = normalizeTitle(title), pCanon = canonicalTitle(title);
       let best = null, bestScore = 0;
       for (const g of library) {
         if (!g.canon) continue;
@@ -757,21 +668,11 @@
       if (purchase.is_hardware) return { hours: 0, matched_titles: [], offline_flag: false, genres: ["Hardware"] };
       const matchedMap = new Map();
       const targets = purchase.base_games && purchase.base_games.length ? purchase.base_games : [purchase.title];
-
-      for (const t of targets) {
-        const g = matchSingleTitleToLibrary(t, library);
-        if (g) matchedMap.set(g.title, g);
-      }
-
+      for (const t of targets) { const g = matchSingleTitleToLibrary(t, library); if (g) matchedMap.set(g.title, g); }
       const matched = [...matchedMap.values()];
       const hours = Math.round(matched.reduce((s, g) => s + g.hours, 0) * 100) / 100;
       const genres = [...new Set(matched.flatMap((g) => g.genres))];
-      return {
-        hours,
-        matched_titles: matched.map((g) => g.title),
-        offline_flag: matched.some((g) => g.offline_flag),
-        genres: genres.length ? genres : inferGenresFromTitle(purchase.title)
-      };
+      return { hours, matched_titles: matched.map((g) => g.title), offline_flag: matched.some((g) => g.offline_flag), genres: genres.length ? genres : inferGenresFromTitle(purchase.title) };
     }
 
     function buildEras(years) {
@@ -780,10 +681,9 @@
       const eras = [{ id: "all", label: `All (${minY}–${maxY})`, min: minY, max: maxY }];
       if (maxY - minY < 3) return eras;
       const step = Math.max(1, Math.floor((maxY - minY + 1) / 4));
-      const labels = ["Early", "Mid", "Modern", "Recent"];
       let cur = minY;
-      labels.forEach((name, i) => {
-        const end = i === labels.length - 1 ? maxY : Math.min(maxY, cur + step - 1);
+      ["Early", "Mid", "Modern", "Recent"].forEach((name, i) => {
+        const end = i === 3 ? maxY : Math.min(maxY, cur + step - 1);
         if (cur <= maxY) eras.push({ id: name.toLowerCase(), label: `${name} (${cur}–${end})`, min: cur, max: end });
         cur = end + 1;
       });
@@ -793,33 +693,19 @@
     function buildDashboardPayload({ playtimeText, purchaseText, isPurchaseCsv, displayName, currency, verifyTotal }) {
       const library = parsePlaytimeInput(playtimeText);
       const { purchases, excluded } = parsePurchases(purchaseText, isPurchaseCsv);
+      if (!library.length) throw new Error("0 games found in your Playtime input.");
+      if (!purchases.length) throw new Error("0 purchases found in your Purchase History.");
 
-      if (!library.length) throw new Error("0 games found in your Playtime input. Paste your Steam 'All Games' page or upload a Playtime CSV.");
-      if (!purchases.length) throw new Error("0 purchases found in your Purchase History. Paste your Steam Account History table or upload a CSV.");
-
-      // Map proportional purchase prices to canonical game titles (so multi-game carts give credit to each title)
       const priceByCanon = new Map();
       const ledger = purchases.map((p, idx) => {
         const m = matchPurchaseToLibrary(p, library);
         if (!p.is_hardware && p.base_games && p.base_games.length) {
           const split = Math.round((p.price / p.base_games.length) * 100) / 100;
-          p.base_games.forEach((bg) => {
-            const c = canonicalTitle(bg);
-            if (c) priceByCanon.set(c, Math.max(priceByCanon.get(c) || 0, split));
-          });
+          p.base_games.forEach((bg) => { const c = canonicalTitle(bg); if (c) priceByCanon.set(c, Math.max(priceByCanon.get(c) || 0, split)); });
         }
-        return {
-          id: idx + 1,
-          ...p,
-          hours: m.hours,
-          cost_per_hr: m.hours > 0 ? Math.round((p.price / m.hours) * 100) / 100 : null,
-          matched_titles: m.matched_titles,
-          offline_flag: m.offline_flag,
-          genres: m.genres
-        };
+        return { id: idx + 1, ...p, hours: m.hours, cost_per_hr: m.hours > 0 ? Math.round((p.price / m.hours) * 100) / 100 : null, matched_titles: m.matched_titles, offline_flag: m.offline_flag, genres: m.genres };
       });
 
-      // Taste profile from full playtime library
       const genreHours = {};
       const playedCanonSet = new Set();
       for (const g of library) {
@@ -828,66 +714,32 @@
       }
       const maxGenreHrs = Math.max(1, ...Object.values(genreHours));
 
-      // Build Backlog Pool from ENTIRE Steam Library (<5h, deduplicated across editions, no utilities/DLC/MP-only)
-      const seenBacklog = new Set();
-      const backlogPool = [];
-      let bIdx = 10000;
+      const seenBacklog = new Set(); const backlogPool = []; let bIdx = 10000;
       for (const g of library) {
-        if (g.hours >= 5) continue;
-        if (SKIP_LIBRARY_KW.some((k) => g.title.toLowerCase().includes(k))) continue;
-        if (isDlcOrAddon(g.title)) continue;
+        if (g.hours >= 5 || SKIP_LIBRARY_KW.some((k) => g.title.toLowerCase().includes(k)) || isDlcOrAddon(g.title)) continue;
         const canon = g.canon;
-        if (!canon || seenBacklog.has(canon)) continue;
-        if ([...playedCanonSet].some((pc) => pc === canon)) continue;
+        if (!canon || seenBacklog.has(canon) || playedCanonSet.has(canon)) continue;
         seenBacklog.add(canon);
-
         const estPrice = priceByCanon.get(canon) || 0;
         const scores = g.genres.map((gen) => (genreHours[gen] || 0) / maxGenreHrs);
         const tasteFit = Math.round((scores.length ? Math.max(...scores) : 0.25) * 100);
-        backlogPool.push({
-          id: bIdx++,
-          canon,
-          title: g.title,
-          price: estPrice,
-          hours: g.hours,
-          genres: g.genres,
-          taste_fit: tasteFit,
-          offline_flag: g.offline_flag,
-          ach_text: g.ach_text || ""
-        });
+        backlogPool.push({ id: bIdx++, canon, title: g.title, price: estPrice, hours: g.hours, genres: g.genres, taste_fit: tasteFit, offline_flag: g.offline_flag, ach_text: g.ach_text || "" });
       }
-
       const maxPrice = Math.max(1, ...backlogPool.map((c) => c.price));
-      backlogPool.forEach((c) => {
-        const sunkNorm = c.price > 0 ? (c.price / maxPrice) * 100 : 15;
-        c.score = Math.round((c.taste_fit * 0.72 + sunkNorm * 0.28) * 10) / 10;
-      });
+      backlogPool.forEach((c) => { const sunkNorm = c.price > 0 ? (c.price / maxPrice) * 100 : 15; c.score = Math.round((c.taste_fit * 0.72 + sunkNorm * 0.28) * 10) / 10; });
       backlogPool.sort((a, b) => b.score - a.score);
 
       const detectedTotal = Math.round(ledger.reduce((s, i) => s + i.price, 0) * 100) / 100;
-      const reconciliation = verifyTotal > 0 ? {
-        reported_total: verifyTotal,
-        detected_total: detectedTotal,
-        diff: Math.round((verifyTotal - detectedTotal) * 100) / 100
-      } : null;
+      const reconciliation = verifyTotal > 0 ? { reported_total: verifyTotal, detected_total: detectedTotal, diff: Math.round((verifyTotal - detectedTotal) * 100) / 100 } : null;
 
       return {
-        meta: {
-          display_name: (displayName || "Steam Player").trim(),
-          currency: (currency || "$").trim(),
-          excluded,
-          reconciliation,
-          has_hardware: ledger.some((i) => i.is_hardware)
-        },
+        meta: { display_name: (displayName || "Steam Player").trim(), currency: (currency || "$").trim(), excluded, reconciliation, has_hardware: ledger.some((i) => i.is_hardware) },
         eras: buildEras([...new Set(ledger.map((i) => i.year))]),
         ledger,
         backlog: backlogPool.slice(0, 60)
       };
     }
 
-    /* =========================================================================
-       DEMO DATA & APP STATE
-       ========================================================================= */
     const DEMO_PLAYTIME_CSV = `Game,Playtime,Achievements,Genres
 Baldur's Gate 3,186.0,62%,CRPG / RPG;Tactical / Strategy
 Elden Ring,142.0,68%,Soulslike;Action
@@ -913,22 +765,8 @@ Outer Wilds,0.5,0%,Indie / Adventure`;
 2024-06-28,Sekiro: Shadows Die Twice,Purchase,$29.99
 2024-11-27,Outer Wilds,Purchase,$14.99`;
 
-    const state = {
-      data: null,
-      eraId: "all",
-      includeHardware: false,
-      selectedGenre: "All",
-      simIds: new Set(),
-      hiddenCanons: new Set(),
-      sortKey: "date",
-      sortAsc: false,
-      search: ""
-    };
-
-    try {
-      const savedHidden = JSON.parse(safeGet("scpp_hidden_canons") || "[]");
-      if (Array.isArray(savedHidden)) savedHidden.forEach((c) => state.hiddenCanons.add(c));
-    } catch {}
+    const state = { data: null, eraId: "all", includeHardware: false, selectedGenre: "All", simIds: new Set(), hiddenCanons: new Set(), sortKey: "date", sortAsc: false, search: "" };
+    try { const sh = JSON.parse(safeGet("scpp_hidden_canons") || "[]"); if (Array.isArray(sh)) sh.forEach((c) => state.hiddenCanons.add(c)); } catch {}
 
     const $ = (sel) => document.querySelector(sel);
     const fmtMoney = (v) => `${state.data?.meta?.currency || "$"}${Number(v || 0).toFixed(2)}`;
@@ -937,11 +775,7 @@ Outer Wilds,0.5,0%,Indie / Adventure`;
     function getFilteredLedger() {
       if (!state.data) return [];
       const era = state.data.eras.find((e) => e.id === state.eraId) || state.data.eras[0];
-      return state.data.ledger.filter((item) => {
-        if (!state.includeHardware && item.is_hardware) return false;
-        if (era && (item.year < era.min || item.year > era.max)) return false;
-        return true;
-      });
+      return state.data.ledger.filter((item) => (!state.includeHardware && item.is_hardware) ? false : !(era && (item.year < era.min || item.year > era.max)));
     }
 
     function renderAll() {
@@ -956,183 +790,224 @@ Outer Wilds,0.5,0%,Indie / Adventure`;
     }
 
     function renderEras() {
-      $("#era-pills").innerHTML = state.data.eras.map((e) =>
-        `<button class="pill ${e.id === state.eraId ? "active" : ""}" data-era="${e.id}">${e.label}</button>`
-      ).join("");
-      document.querySelectorAll("[data-era]").forEach((btn) => {
-        btn.onclick = () => { state.eraId = btn.dataset.era; renderAll(); };
-      });
+      $("#era-pills").innerHTML = state.data.eras.map((e) => `<button class="pill ${e.id === state.eraId ? "active" : ""}" data-era="${e.id}">${e.label}</button>`).join("");
+      document.querySelectorAll("[data-era]").forEach((btn) => { btn.onclick = () => { state.eraId = btn.dataset.era; renderAll(); }; });
     }
 
     function renderKPIs() {
       const items = getFilteredLedger();
-      const totalSpend = items.reduce((s, i) => s + i.price, 0);
-      const totalHours = items.reduce((s, i) => s + i.hours, 0);
+      const totalSpend = items.reduce((s, i) => s + i.price, 0), totalHours = items.reduce((s, i) => s + i.hours, 0);
       const blended = totalHours > 0 ? totalSpend / totalHours : 0;
-      const best = items
-        .filter((i) => !i.is_hardware && !i.is_bundle && i.hours >= 5 && i.cost_per_hr !== null)
-        .sort((a, b) => a.cost_per_hr - b.cost_per_hr)[0];
-
+      const best = items.filter((i) => !i.is_hardware && !i.is_bundle && i.hours >= 5 && i.cost_per_hr !== null).sort((a, b) => a.cost_per_hr - b.cost_per_hr)[0];
       $("#kpi-strip").innerHTML = `
         <div class="card"><div class="kpi-label">Total Spend</div><div class="kpi-value mono">${fmtMoney(totalSpend)}</div><div class="kpi-sub">${items.length} purchases</div></div>
         <div class="card"><div class="kpi-label">Matched Playtime</div><div class="kpi-value mono text-blue">${fmtHrs(totalHours)}</div><div class="kpi-sub">${state.includeHardware ? "Includes hardware" : "Software only"}</div></div>
         <div class="card"><div class="kpi-label">Blended $/hr</div><div class="kpi-value mono ${blended <= 0.5 ? "text-green" : blended <= 1 ? "text-amber" : "text-red"}">${fmtMoney(blended)}/hr</div><div class="kpi-sub">Target benchmark: &le; $0.50/hr</div></div>
-        <div class="card"><div class="kpi-label">Best Value (&ge;5h)</div><div class="kpi-value mono text-green" style="font-size:1.05rem;">${best ? best.title : "—"}</div><div class="kpi-sub">${best ? `${fmtMoney(best.cost_per_hr)}/hr (${fmtHrs(best.hours)})` : "No single games >= 5h"}</div></div>
-      `;
+        <div class="card"><div class="kpi-label">Best Value (&ge;5h)</div><div class="kpi-value mono text-green" style="font-size:1.05rem;">${best ? best.title : "—"}</div><div class="kpi-sub">${best ? `${fmtMoney(best.cost_per_hr)}/hr (${fmtHrs(best.hours)})` : "No single games >= 5h"}</div></div>`;
     }
 
     function renderTimeline() {
       const items = getFilteredLedger();
       let cumSpend = 0, cumHours = 0;
-      const points = items.map((i) => {
-        cumSpend += i.price;
-        cumHours += i.hours;
-        return { ...i, cumSpend, cumHours, cumCph: cumHours > 0 ? cumSpend / cumHours : null };
-      }).filter((p) => p.cumCph !== null);
-
-      const W = 720, H = 250, P = 42;
-      const maxY = Math.max(1.25, ...points.map((p) => p.cumCph)) * 1.1;
-      const xOf = (idx) => P + (idx / Math.max(1, points.length - 1)) * (W - P * 2);
-      const yOf = (val) => H - P - (val / maxY) * (H - P * 2);
+      const points = items.map((i) => { cumSpend += i.price; cumHours += i.hours; return { ...i, cumSpend, cumHours, cumCph: cumHours > 0 ? cumSpend / cumHours : null }; }).filter((p) => p.cumCph !== null);
+      const W = 720, H = 250, P = 42, maxY = Math.max(1.25, ...points.map((p) => p.cumCph)) * 1.1;
+      const xOf = (idx) => P + (idx / Math.max(1, points.length - 1)) * (W - P * 2), yOf = (val) => H - P - (val / maxY) * (H - P * 2);
       const poly = points.map((p, idx) => `${xOf(idx).toFixed(1)},${yOf(p.cumCph).toFixed(1)}`).join(" ");
-
-      $("#timeline-chart").innerHTML = points.length ? `
-        <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:260px;">
-          <line x1="${P}" y1="${yOf(0.5)}" x2="${W - P}" y2="${yOf(0.5)}" stroke="#a4d007" stroke-dasharray="5 5" opacity="0.7" />
-          <text x="${W - P + 4}" y="${yOf(0.5) + 4}" fill="#a4d007" font-size="10">$0.50</text>
-          <line x1="${P}" y1="${yOf(1.0)}" x2="${W - P}" y2="${yOf(1.0)}" stroke="#f59e0b" stroke-dasharray="5 5" opacity="0.7" />
-          <text x="${W - P + 4}" y="${yOf(1.0) + 4}" fill="#f59e0b" font-size="10">$1.00</text>
-          <polyline fill="none" stroke="#66c0f4" stroke-width="2.5" points="${poly}" />
-          ${points.map((p, idx) => `<circle cx="${xOf(idx).toFixed(1)}" cy="${yOf(p.cumCph).toFixed(1)}" r="5" fill="#66c0f4" stroke="#12161f" stroke-width="1.5" style="cursor:pointer;" data-pt="${idx}" />`).join("")}
-        </svg>` : `<p style="color:var(--muted);padding:16px 0;">Not enough matched playtime to plot timeline.</p>`;
-
-      document.querySelectorAll("[data-pt]").forEach((dot) => {
-        const show = () => {
-          const p = points[Number(dot.dataset.pt)];
-          $("#timeline-inspector").innerHTML = `<strong>${p.date} — ${p.title}</strong> (${fmtMoney(p.price)}) &rarr; Cumulative: <span class="mono text-blue">${fmtMoney(p.cumSpend)}</span> / <span class="mono">${fmtHrs(p.cumHours)}</span> = <strong class="mono text-green">${fmtMoney(p.cumCph)}/hr</strong>`;
-        };
-        dot.onmouseenter = show; dot.onclick = show;
-      });
-
+      $("#timeline-chart").innerHTML = points.length ? `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:260px;"><line x1="${P}" y1="${yOf(0.5)}" x2="${W - P}" y2="${yOf(0.5)}" stroke="#a4d007" stroke-dasharray="5 5" opacity="0.7" /><text x="${W - P + 4}" y="${yOf(0.5) + 4}" fill="#a4d007" font-size="10">$0.50</text><line x1="${P}" y1="${yOf(1.0)}" x2="${W - P}" y2="${yOf(1.0)}" stroke="#f59e0b" stroke-dasharray="5 5" opacity="0.7" /><text x="${W - P + 4}" y="${yOf(1.0) + 4}" fill="#f59e0b" font-size="10">$1.00</text><polyline fill="none" stroke="#66c0f4" stroke-width="2.5" points="${poly}" />${points.map((p, idx) => `<circle cx="${xOf(idx).toFixed(1)}" cy="${yOf(p.cumCph).toFixed(1)}" r="5" fill="#66c0f4" stroke="#12161f" stroke-width="1.5" style="cursor:pointer;" data-pt="${idx}" />`).join("")}</svg>` : `<p style="color:var(--muted);padding:16px 0;">Not enough matched playtime to plot timeline.</p>`;
+      document.querySelectorAll("[data-pt]").forEach((dot) => { const show = () => { const p = points[Number(dot.dataset.pt)]; $("#timeline-inspector").innerHTML = `<strong>${p.date} — ${p.title}</strong> (${fmtMoney(p.price)}) &rarr; Cumulative: <span class="mono text-blue">${fmtMoney(p.cumSpend)}</span> / <span class="mono">${fmtHrs(p.cumHours)}</span> = <strong class="mono text-green">${fmtMoney(p.cumCph)}/hr</strong>`; }; dot.onmouseenter = show; dot.onclick = show; });
       const best5 = items.filter((i) => !i.is_hardware && !i.is_bundle && i.hours >= 5 && i.cost_per_hr !== null).sort((a, b) => a.cost_per_hr - b.cost_per_hr).slice(0, 5);
       const worst5 = items.filter((i) => !i.is_hardware && !i.is_bundle && i.hours > 0).sort((a, b) => b.cost_per_hr - a.cost_per_hr).slice(0, 5);
-
       $("#best-value-list").innerHTML = best5.map((g) => `<div class="rank-row"><span>${g.title} <small style="color:var(--muted);">(${fmtHrs(g.hours)})</small></span><span class="mono text-green">${fmtMoney(g.cost_per_hr)}/hr</span></div>`).join("") || `<small style="color:var(--muted);">No single games with &ge;5h played.</small>`;
       $("#worst-value-list").innerHTML = worst5.map((g) => `<div class="rank-row"><span>${g.title} <small style="color:var(--muted);">(${fmtHrs(g.hours)})</small></span><span class="mono text-red">${fmtMoney(g.cost_per_hr)}/hr</span></div>`).join("") || `<small style="color:var(--muted);">No single games matched.</small>`;
     }
 
     function renderYearly() {
-      const items = getFilteredLedger();
-      const byYear = {};
-      items.forEach((i) => {
-        byYear[i.year] = byYear[i.year] || { year: i.year, spend: 0, hours: 0, count: 0 };
-        byYear[i.year].spend += i.price; byYear[i.year].hours += i.hours; byYear[i.year].count += 1;
-      });
+      const items = getFilteredLedger(); const byYear = {};
+      items.forEach((i) => { byYear[i.year] = byYear[i.year] || { year: i.year, spend: 0, hours: 0, count: 0 }; byYear[i.year].spend += i.price; byYear[i.year].hours += i.hours; byYear[i.year].count += 1; });
       const rows = Object.values(byYear).sort((a, b) => a.year - b.year);
       const W = 720, H = 240, P = 36, maxS = Math.max(10, ...rows.map((r) => r.spend)), maxH = Math.max(10, ...rows.map((r) => r.hours));
       const slot = (W - P * 2) / Math.max(1, rows.length), bw = Math.min(24, slot * 0.34);
-
-      $("#yearly-chart").innerHTML = rows.length ? `
-        <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:250px;">
-          ${rows.map((r, idx) => {
-            const x = P + idx * slot + slot / 2, sh = (r.spend / maxS) * (H - P * 2), hh = (r.hours / maxH) * (H - P * 2);
-            return `<rect x="${(x - bw - 2).toFixed(1)}" y="${(H - P - sh).toFixed(1)}" width="${bw}" height="${sh.toFixed(1)}" fill="#66c0f4" rx="3" /><rect x="${(x + 2).toFixed(1)}" y="${(H - P - hh).toFixed(1)}" width="${bw}" height="${hh.toFixed(1)}" fill="#a4d007" rx="3" /><text x="${x.toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#8f98a0" font-size="11">${r.year}</text>`;
-          }).join("")}
-        </svg><div style="font-size:0.78rem;color:var(--muted);margin-top:4px;"><span class="text-blue">&#9632; Spend</span> &nbsp; <span class="text-green">&#9632; Matched Hours</span></div>` : "";
-
+      $("#yearly-chart").innerHTML = rows.length ? `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:250px;">${rows.map((r, idx) => { const x = P + idx * slot + slot / 2, sh = (r.spend / maxS) * (H - P * 2), hh = (r.hours / maxH) * (H - P * 2); return `<rect x="${(x - bw - 2).toFixed(1)}" y="${(H - P - sh).toFixed(1)}" width="${bw}" height="${sh.toFixed(1)}" fill="#66c0f4" rx="3" /><rect x="${(x + 2).toFixed(1)}" y="${(H - P - hh).toFixed(1)}" width="${bw}" height="${hh.toFixed(1)}" fill="#a4d007" rx="3" /><text x="${x.toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#8f98a0" font-size="11">${r.year}</text>`; }).join("")}</svg><div style="font-size:0.78rem;color:var(--muted);margin-top:4px;"><span class="text-blue">&#9632; Spend</span> &nbsp; <span class="text-green">&#9632; Matched Hours</span></div>` : "";
       $("#yearly-cards").innerHTML = rows.map((r) => `<div class="card"><div class="kpi-label">${r.year} (${r.count} items)</div><div class="kpi-value mono" style="font-size:1.2rem;">${fmtMoney(r.spend)}</div><div class="kpi-sub mono">${fmtHrs(r.hours)} &bull; ${r.hours > 0 ? fmtMoney(r.spend / r.hours) + "/hr" : "—"}</div></div>`).join("");
     }
 
     function renderBacklog() {
       const items = getFilteredLedger();
       const baseSpend = items.reduce((s, i) => s + i.price, 0), baseHours = items.reduce((s, i) => s + i.hours, 0);
-      const simHours = baseHours + state.simIds.size * 15;
-      const baseCph = baseHours > 0 ? baseSpend / baseHours : 0, simCph = simHours > 0 ? baseSpend / simHours : 0;
-
+      const simHours = baseHours + state.simIds.size * 15, baseCph = baseHours > 0 ? baseSpend / baseHours : 0, simCph = simHours > 0 ? baseSpend / simHours : 0;
       const visiblePool = state.data.backlog.filter((b) => !state.hiddenCanons.has(b.canon));
       const hiddenCount = state.data.backlog.length - visiblePool.length;
-
-      $("#sim-banner").innerHTML = `
-        <div>
-          <strong>+15h Backlog Simulator:</strong> ${state.simIds.size} game(s) simulated (+${state.simIds.size * 15}h) &rarr;
-          Library $/hr moves from <span class="mono">${fmtMoney(baseCph)}/hr</span> to
-          <strong class="mono text-green">${fmtMoney(simCph)}/hr</strong>
-        </div>
-        <div style="display:flex;gap:6px;">
-          ${state.simIds.size ? `<button id="reset-sim-btn">Reset Sim</button>` : ""}
-          ${hiddenCount ? `<button id="restore-hidden-btn">Restore ${hiddenCount} Hidden</button>` : ""}
-        </div>
-      `;
+      $("#sim-banner").innerHTML = `<div><strong>+15h Backlog Simulator:</strong> ${state.simIds.size} game(s) simulated (+${state.simIds.size * 15}h) &rarr; Library $/hr moves from <span class="mono">${fmtMoney(baseCph)}/hr</span> to <strong class="mono text-green">${fmtMoney(simCph)}/hr</strong></div><div style="display:flex;gap:6px;">${state.simIds.size ? `<button id="reset-sim-btn">Reset Sim</button>` : ""}${hiddenCount ? `<button id="restore-hidden-btn">Restore ${hiddenCount} Hidden</button>` : ""}</div>`;
       if ($("#reset-sim-btn")) $("#reset-sim-btn").onclick = () => { state.simIds.clear(); renderBacklog(); };
-      if ($("#restore-hidden-btn")) $("#restore-hidden-btn").onclick = () => {
-        state.hiddenCanons.clear();
-        safeSet("scpp_hidden_canons", "[]");
-        renderBacklog();
-      };
-
+      if ($("#restore-hidden-btn")) $("#restore-hidden-btn").onclick = () => { state.hiddenCanons.clear(); safeSet("scpp_hidden_canons", "[]"); renderBacklog(); };
       const genres = ["All", ...new Set(visiblePool.slice(0, 25).flatMap((b) => b.genres))];
       if (!genres.includes(state.selectedGenre)) state.selectedGenre = "All";
       $("#genre-pills").innerHTML = genres.map((g) => `<button class="pill ${g === state.selectedGenre ? "active" : ""}" data-genre="${g}">${g}</button>`).join("");
       document.querySelectorAll("[data-genre]").forEach((btn) => { btn.onclick = () => { state.selectedGenre = btn.dataset.genre; renderBacklog(); }; });
-
       const list = visiblePool.filter((b) => state.selectedGenre === "All" || b.genres.includes(state.selectedGenre)).slice(0, 10);
       $("#backlog-grid").innerHTML = list.map((b, i) => {
         const active = state.simIds.has(b.id);
-        return `
-          <div class="card backlog-card">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-              <strong>#${i + 1} ${b.title}</strong>
-              <span class="badge badge-green">Taste ${b.taste_fit}%</span>
-            </div>
-            <div class="mono" style="font-size:0.84rem;color:var(--muted);margin:6px 0;">
-              ${b.price > 0 ? `Est. ${fmtMoney(b.price)}` : "Bundle / Key"} &bull; Logged ${fmtHrs(b.hours)}
-            </div>
-            <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px;">
-              ${b.genres.map((g) => `<span class="badge">${g}</span>`).join("")}
-              ${b.offline_flag ? `<span class="badge badge-amber">Offline Deck? ${b.ach_text}</span>` : ""}
-            </div>
-            <div class="card-actions">
-              <button class="${active ? "btn-green" : ""}" data-sim="${b.id}" style="flex:1;">${active ? "+15h Active" : "+15h Sim"}</button>
-              <button class="btn-ghost" data-hide="${b.canon}">Played / Hide</button>
-            </div>
-          </div>
-        `;
+        return `<div class="card backlog-card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;"><strong>#${i + 1} ${b.title}</strong><span class="badge badge-green">Taste ${b.taste_fit}%</span></div><div class="mono" style="font-size:0.84rem;color:var(--muted);margin:6px 0;">${b.price > 0 ? `Est. ${fmtMoney(b.price)}` : "Bundle / Key"} &bull; Logged ${fmtHrs(b.hours)}</div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px;">${b.genres.map((g) => `<span class="badge">${g}</span>`).join("")}${b.offline_flag ? `<span class="badge badge-amber">Offline Deck? ${b.ach_text}</span>` : ""}</div><div class="card-actions"><button class="${active ? "btn-green" : ""}" data-sim="${b.id}" style="flex:1;">${active ? "+15h Active" : "+15h Sim"}</button><button class="btn-ghost" data-hide="${b.canon}">Played / Hide</button></div></div>`;
       }).join("") || `<p style="color:var(--muted);">No underplayed backlog titles match this genre.</p>`;
-
-      document.querySelectorAll("[data-sim]").forEach((btn) => {
-        btn.onclick = () => {
-          const id = Number(btn.dataset.sim);
-          state.simIds.has(id) ? state.simIds.delete(id) : state.simIds.add(id);
-          renderBacklog();
-        };
-      });
-      document.querySelectorAll("[data-hide]").forEach((btn) => {
-        btn.onclick = () => {
-          state.hiddenCanons.add(btn.dataset.hide);
-          safeSet("scpp_hidden_canons", JSON.stringify([...state.hiddenCanons]));
-          renderBacklog();
-        };
-      });
+      document.querySelectorAll("[data-sim]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.sim); state.simIds.has(id) ? state.simIds.delete(id) : state.simIds.add(id); renderBacklog(); }; });
+      document.querySelectorAll("[data-hide]").forEach((btn) => { btn.onclick = () => { state.hiddenCanons.add(btn.dataset.hide); safeSet("scpp_hidden_canons", JSON.stringify([...state.hiddenCanons])); renderBacklog(); }; });
     }
 
     function renderLedger() {
-      let rows = getFilteredLedger();
-      const q = state.search.toLowerCase();
+      let rows = getFilteredLedger(); const q = state.search.toLowerCase();
       if (q) rows = rows.filter((r) => r.title.toLowerCase().includes(q) || r.date.includes(q) || r.type.toLowerCase().includes(q));
-      rows.sort((a, b) => {
-        const av = a[state.sortKey] ?? 999999, bv = b[state.sortKey] ?? 999999;
-        return av < bv ? (state.sortAsc ? -1 : 1) : av > bv ? (state.sortAsc ? 1 : -1) : 0;
-      });
-      $("#ledger-body").innerHTML = rows.map((r) => `
-        <tr>
-          <td class="mono">${r.date}</td>
-          <td>${r.title}${r.offline_flag ? `<span class="badge badge-amber" style="margin-left:6px;">Offline?</span>` : ""}</td>
-          <td><span class="badge">${r.type}</span></td>
-          <td class="mono">${fmtMoney(r.price)}</td>
-          <td class="mono">${fmtHrs(r.hours)}</td>
-          <td class="mono">${r.cost_per_hr !== null ? fmtMoney(r.cost_per_hr) + "/hr" : "—"}</td>
-        </tr>
-      `).join("");
+      rows.sort((a, b) => { const av = a[state.sortKey] ?? 999999, bv = b[state.sortKey] ?? 999999; return av < bv ? (state.sortAsc ? -1 : 1) : av > bv ? (state.sortAsc ? 1 : -1) : 0; });
+      $("#ledger-body").innerHTML = rows.map((r) => `<tr><td class="mono">${r.date}</td><td>${r.title}${r.offline_flag ? `<span class="badge badge-amber" style="margin-left:6px;">Offline?</span>` : ""}</td><td><span class="badge">${r.type}</span></td><td class="mono">${fmtMoney(r.price)}</td><td class="mono">${fmtHrs(r.hours)}</td><td class="mono">${r.cost_per_hr !== null ? fmtMoney(r.cost_per_hr) + "/hr" : "—"}</td></tr>`).join("");
+    }
+
+    /* =========================================================================
+       BUY ADVISOR: ZERO-KEY CHEAPSHARK SEARCH + PERSONAL VALUE MATH
+       ========================================================================= */
+    function getGenreStats(genre) {
+      const software = (state.data?.ledger || []).filter((i) => !i.is_hardware && !i.is_bundle && i.hours > 0);
+      const totalSpend = software.reduce((s, i) => s + i.price, 0);
+      const totalHours = software.reduce((s, i) => s + i.hours, 0);
+      const personalBlended = totalHours > 0 ? totalSpend / totalHours : 0.50;
+
+      const comps = software.filter((i) => i.genres.includes(genre)).sort((a, b) => b.hours - a.hours);
+      const avgHours = comps.length ? comps.reduce((s, i) => s + i.hours, 0) / comps.length : 0;
+      const defaultHrsByGenre = { "CRPG / RPG": 65, "Tactical / Strategy": 45, "ARPG": 55, "Soulslike": 45, "Roguelike": 30, "Action": 20, "Survival / Sim": 40, "Indie / Adventure": 16 };
+      const expectedHours = Math.round(avgHours > 0 ? avgHours : (defaultHrsByGenre[genre] || 25));
+
+      const unplayedInGenre = (state.data?.backlog || []).filter((b) => !state.hiddenCanons.has(b.canon) && b.genres.includes(genre));
+      return { personalBlended, expectedHours, comps: comps.slice(0, 3), unplayedCount: unplayedInGenre.length, unplayedSample: unplayedInGenre.slice(0, 2).map((u) => u.title) };
+    }
+
+    function evaluateCandidate({ title, genre, currentPrice, retailPrice = null, cheapestEver = null, customHours = null, dealUrl = "" }) {
+      const stats = getGenreStats(genre);
+      const expHrs = customHours && customHours > 0 ? customHours : stats.expectedHours;
+      const targetRate = Math.min(0.65, Math.max(0.35, stats.personalBlended > 0 ? stats.personalBlended : 0.50));
+      let backlogFactor = 1.0;
+      if (stats.unplayedCount >= 6) backlogFactor = 0.72;
+      else if (stats.unplayedCount >= 3) backlogFactor = 0.85;
+
+      const rawTarget = expHrs * targetRate * backlogFactor;
+      const maxRetail = retailPrice && retailPrice > 0 ? retailPrice : Math.max(currentPrice, 59.99);
+      const targetPrice = Math.min(maxRetail, Math.max(4.99, Math.round(rawTarget * 100) / 100));
+      const projCph = expHrs > 0 ? currentPrice / expHrs : 0;
+
+      let verdict = "WAIT FOR SALE", vClass = "verdict-wait", badgeClass = "badge-amber", summary = "";
+      if (currentPrice <= targetPrice * 1.05 && stats.unplayedCount < 8) {
+        verdict = "BUY NOW"; vClass = "verdict-buy"; badgeClass = "badge-green";
+        summary = `Strong fit for your ${genre} playtime. At ${fmtMoney(currentPrice)}, your projected cost is ${fmtMoney(projCph)}/hr (meeting your ~${fmtMoney(targetRate)}/hr benchmark).`;
+      } else if (stats.unplayedCount >= 6 && currentPrice > targetPrice * 1.25) {
+        verdict = "BACKLOG OVERLOAD — WAIT"; vClass = "verdict-skip"; badgeClass = "badge-red";
+        summary = `You have ${stats.unplayedCount} unplayed ${genre} titles in your backlog (${stats.unplayedSample.join(", ")}). Hold off until it drops to ${fmtMoney(targetPrice)} or below.`;
+      } else {
+        const discountNeeded = currentPrice > targetPrice ? Math.round(((currentPrice - targetPrice) / currentPrice) * 100) : 0;
+        summary = `Projected ${fmtMoney(projCph)}/hr is above your personal target. Wait for about ${discountNeeded}% off (≤ ${fmtMoney(targetPrice)}).`;
+      }
+
+      const barPct = Math.min(100, Math.max(8, (targetPrice / Math.max(currentPrice, targetPrice, 1)) * 100));
+      const barColor = verdict === "BUY NOW" ? "#a4d007" : verdict.startsWith("BACKLOG") ? "#ef4444" : "#f59e0b";
+
+      $("#adv-verdict-container").innerHTML = `
+        <div class="card verdict-card ${vClass}">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h3 style="font-size:1.15rem;">${title}</h3>
+              <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:6px;">
+                <span class="badge">${genre}</span>
+                <span class="badge ${badgeClass}">${verdict}</span>
+              </div>
+            </div>
+            <div style="text-align:right;" class="mono">
+              <div style="font-size:1.3rem;font-weight:700;">${fmtMoney(currentPrice)}</div>
+              <div style="font-size:0.75rem;color:var(--muted);">${cheapestEver !== null ? `Hist. low: ${fmtMoney(cheapestEver)}` : "Current asking price"}</div>
+            </div>
+          </div>
+
+          <p style="margin-top:10px;font-size:0.9rem;">${summary}</p>
+
+          <div class="kpi-grid" style="margin-top:12px;margin-bottom:8px;">
+            <div class="card" style="background:#141d2b;">
+              <div class="kpi-label">Target Buy Price</div>
+              <div class="kpi-value mono text-green" style="font-size:1.25rem;">&le; ${fmtMoney(targetPrice)}</div>
+              <div class="kpi-sub">${backlogFactor < 1 ? `Includes ${Math.round((1 - backlogFactor) * 100)}% backlog discount` : "Based on your $/hr target"}</div>
+            </div>
+            <div class="card" style="background:#141d2b;">
+              <div class="kpi-label">Expected Hours</div>
+              <div class="kpi-value mono text-blue" style="font-size:1.25rem;">~${expHrs}h</div>
+              <div class="kpi-sub">${customHours ? "Manual override" : `Your ${genre} avg`}</div>
+            </div>
+            <div class="card" style="background:#141d2b;">
+              <div class="kpi-label">Projected $/hr</div>
+              <div class="kpi-value mono" style="font-size:1.25rem;">${fmtMoney(projCph)}/hr</div>
+              <div class="kpi-sub">Your software avg: ${fmtMoney(stats.personalBlended)}/hr</div>
+            </div>
+          </div>
+
+          <div class="hint" style="display:flex;justify-content:space-between;">
+            <span>Target Zone: &le; ${fmtMoney(targetPrice)}</span>
+            <span>Asking: ${fmtMoney(currentPrice)}</span>
+          </div>
+          <div class="price-bar-track"><div class="price-bar-fill" style="width:${barPct}%;background:${barColor};"></div></div>
+
+          ${stats.comps.length ? `
+            <div style="margin-top:12px;">
+              <strong style="font-size:0.84rem;color:var(--blue);">Comparable ${genre} Games You Own</strong>
+              ${stats.comps.map((c) => `<div class="rank-row"><span>${c.title}</span><span class="mono" style="color:var(--muted);">${fmtMoney(c.price)} &bull; ${fmtHrs(c.hours)} (${fmtMoney(c.cost_per_hr)}/hr)</span></div>`).join("")}
+            </div>` : ""}
+          ${dealUrl ? `<div style="margin-top:12px;"><a href="${dealUrl}" target="_blank" rel="noopener" style="color:var(--blue);font-size:0.82rem;">View Live Deal on CheapShark &rarr;</a></div>` : ""}
+        </div>`;
+    }
+
+    async function runLiveSearch() {
+      const q = $("#adv-query").value.trim();
+      if (!q) return;
+      $("#adv-search-status").textContent = "Searching live PC deals...";
+      $("#adv-search-results").innerHTML = "";
+      try {
+        const res = await fetch(`https://www.cheapshark.com/api/1.0/games?title=${encodeURIComponent(q)}&limit=5`);
+        if (!res.ok) throw new Error("Deal API unavailable");
+        const games = await res.json();
+        if (!games.length) {
+          $("#adv-search-status").textContent = "No live matches found — use Manual Entry to evaluate any game.";
+          $("#adv-manual-box").style.display = "block";
+          $("#adv-man-title").value = q;
+          return;
+        }
+        $("#adv-search-status").textContent = "Tap a game below to evaluate it against your library:";
+        $("#adv-search-results").innerHTML = games.map((g, i) => `
+          <button class="deal-chip" data-cs-idx="${i}">
+            <div>
+              <strong>${g.external}</strong><br/>
+              <span class="mono text-green">Best: $${Number(g.cheapest || 0).toFixed(2)}</span>
+            </div>
+          </button>`).join("");
+
+        document.querySelectorAll("[data-cs-idx]").forEach((btn) => {
+          btn.onclick = async () => {
+            const g = games[Number(btn.dataset.csIdx)];
+            $("#adv-search-status").textContent = `Checking price history for ${g.external}...`;
+            let currentPrice = Number(g.cheapest || 0), retailPrice = currentPrice, cheapestEver = currentPrice, dealUrl = "";
+            try {
+              const dr = await fetch(`https://www.cheapshark.com/api/1.0/games?id=${g.gameID}`);
+              if (dr.ok) {
+                const detail = await dr.json();
+                cheapestEver = Number(detail.cheapestPriceEver?.price ?? currentPrice);
+                if (detail.deals && detail.deals.length) {
+                  currentPrice = Number(detail.deals[0].price);
+                  retailPrice = Number(detail.deals[0].retailPrice);
+                  dealUrl = `https://www.cheapshark.com/redirect?dealID=${detail.deals[0].dealID}`;
+                }
+              }
+            } catch {}
+            const genre = inferGenresFromTitle(g.external)[0];
+            $("#adv-search-status").textContent = "";
+            evaluateCandidate({ title: g.external, genre, currentPrice, retailPrice, cheapestEver, dealUrl });
+          };
+        });
+      } catch {
+        $("#adv-search-status").textContent = "Live search blocked or offline — switch to Manual Entry below.";
+        $("#adv-manual-box").style.display = "block";
+        $("#adv-man-title").value = q;
+      }
     }
 
     /* =========================================================================
@@ -1147,13 +1022,20 @@ Outer Wilds,0.5,0%,Indie / Adventure`;
     $("#hw-toggle").onchange = (e) => { state.includeHardware = e.target.checked; renderAll(); };
     $("#ledger-search").oninput = (e) => { state.search = e.target.value; renderLedger(); };
     document.querySelectorAll("[data-sort]").forEach((btn) => {
-      btn.onclick = () => {
-        const key = btn.dataset.sort;
-        state.sortAsc = state.sortKey === key ? !state.sortAsc : false;
-        state.sortKey = key;
-        renderLedger();
-      };
+      btn.onclick = () => { const key = btn.dataset.sort; state.sortAsc = state.sortKey === key ? !state.sortAsc : false; state.sortKey = key; renderLedger(); };
     });
+
+    $("#adv-search-btn").onclick = runLiveSearch;
+    $("#adv-query").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); runLiveSearch(); } });
+    $("#adv-manual-toggle").onclick = () => { const b = $("#adv-manual-box"); b.style.display = b.style.display === "none" ? "block" : "none"; };
+    $("#adv-eval-btn").onclick = () => {
+      const title = $("#adv-man-title").value.trim() || "Untitled Game";
+      const genre = $("#adv-man-genre").value;
+      const currentPrice = parseFloat($("#adv-man-price").value) || 0;
+      const customHours = parseFloat($("#adv-man-hours").value) || null;
+      if (currentPrice <= 0) return;
+      evaluateCandidate({ title, genre, currentPrice, customHours });
+    };
 
     $("#open-upload-btn").onclick = () => $("#upload-modal").classList.add("open");
     $("#close-upload-btn").onclick = () => $("#upload-modal").classList.remove("open");
@@ -1166,14 +1048,7 @@ Outer Wilds,0.5,0%,Indie / Adventure`;
     });
 
     function showErr(msg) { const box = $("#upload-error"); box.textContent = msg; box.style.display = "block"; }
-    function readFile(file) {
-      return new Promise((res, rej) => {
-        const fr = new FileReader();
-        fr.onload = () => res(String(fr.result || ""));
-        fr.onerror = () => rej(new Error("Could not read file."));
-        fr.readAsText(file);
-      });
-    }
+    function readFile(file) { return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result || "")); fr.onerror = () => rej(new Error("Could not read file.")); fr.readAsText(file); }); }
 
     $("#build-btn").onclick = async () => {
       $("#upload-error").style.display = "none";
@@ -1182,37 +1057,20 @@ Outer Wilds,0.5,0%,Indie / Adventure`;
         const puFile = $("#inp-purchase").files[0], puPaste = $("#inp-purchase-text").value.trim();
         if (!ptFile && !ptPaste) throw new Error("Please upload your Playtime CSV or paste your Steam All Games page.");
         if (!puFile && !puPaste) throw new Error("Please upload your Purchase History or paste it in the box.");
-
         const playtimeText = ptFile ? await readFile(ptFile) : ptPaste;
         const purchaseText = puFile ? await readFile(puFile) : puPaste;
         const isPurchaseCsv = puFile ? puFile.name.toLowerCase().endsWith(".csv") : false;
-
-        state.data = buildDashboardPayload({
-          playtimeText, purchaseText, isPurchaseCsv,
-          displayName: $("#inp-name").value,
-          currency: $("#inp-currency").value,
-          verifyTotal: parseFloat($("#inp-verify").value) || 0
-        });
+        state.data = buildDashboardPayload({ playtimeText, purchaseText, isPurchaseCsv, displayName: $("#inp-name").value, currency: $("#inp-currency").value, verifyTotal: parseFloat($("#inp-verify").value) || 0 });
         safeSet("scpp_saved_data", JSON.stringify(state.data));
         state.eraId = "all"; state.simIds.clear();
         $("#upload-modal").classList.remove("open");
         renderAll();
-      } catch (err) {
-        showErr(err.message || "Failed to parse files.");
-      }
+      } catch (err) { showErr(err.message || "Failed to parse files."); }
     };
 
     function loadDemo() {
-      state.data = buildDashboardPayload({
-        playtimeText: DEMO_PLAYTIME_CSV,
-        purchaseText: DEMO_PURCHASES_CSV,
-        isPurchaseCsv: true,
-        displayName: "Demo Gamer",
-        currency: "$",
-        verifyTotal: 896.40
-      });
-      state.eraId = "all"; state.simIds.clear();
-      renderAll();
+      state.data = buildDashboardPayload({ playtimeText: DEMO_PLAYTIME_CSV, purchaseText: DEMO_PURCHASES_CSV, isPurchaseCsv: true, displayName: "Demo Gamer", currency: "$", verifyTotal: 896.40 });
+      state.eraId = "all"; state.simIds.clear(); renderAll();
     }
     $("#load-demo-btn").onclick = () => { loadDemo(); $("#upload-modal").classList.remove("open"); };
 
@@ -1230,15 +1088,8 @@ Outer Wilds,0.5,0%,Indie / Adventure`;
       a.click();
     };
 
-    if (window.__EMBEDDED_DATA__) {
-      state.data = window.__EMBEDDED_DATA__;
-      renderAll();
-    } else {
-      try {
-        const cached = safeGet("scpp_saved_data");
-        if (cached) { state.data = JSON.parse(cached); renderAll(); } else { loadDemo(); }
-      } catch { loadDemo(); }
-    }
+    if (window.__EMBEDDED_DATA__) { state.data = window.__EMBEDDED_DATA__; renderAll(); }
+    else { try { const cached = safeGet("scpp_saved_data"); if (cached) { state.data = JSON.parse(cached); renderAll(); } else { loadDemo(); } } catch { loadDemo(); } }
   </script>
 </body>
 </html>
